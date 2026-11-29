@@ -120,7 +120,10 @@ danci/
 │  ├─ 07-数据看板模块.md
 │  ├─ 08-错题卡片分享.md
 │  ├─ 09-统一状态与UI规范.md
-│  └─ 10-课程设计开发文档.md
+│  ├─ 10-课程设计开发文档.md
+│  ├─ 11-答辩PPT大纲与文案.md
+│  ├─ 12-三分钟录屏脚本.md
+│  └─ 13-验收问答卷.md
 ├─ core_data/schemas/       # Room 导出的数据库 schema
 ├─ gradle/wrapper/          # Gradle Wrapper
 ├─ gradlew
@@ -132,7 +135,7 @@ danci/
 └─ README.md
 ```
 
-当前 B4 主 App 已创建并可运行；M2 数据层、M3 底部导航、M4 单词本 CRUD、M5 艾宾浩斯算法、M6 复习卡片流程、M7 错题本、M7.5 通知与 WorkManager 提醒、M8 数据看板/图表/CSV、自选错题卡片分享、全局 StateLayout 已完成。
+当前 B4 主 App 已创建并可运行；M2 数据层、M3 底部导航、M4 单词本 CRUD、M5 艾宾浩斯算法、M6 复习卡片流程、M7 错题本、M7.5 通知与 WorkManager 提醒、M8 数据看板/图表/CSV、自选错题卡片分享、全局 StateLayout、M9 开发文档与答辩材料已完成。
 
 ### 运行 B4 主 App
 
@@ -164,6 +167,7 @@ adb shell am start -n com.example.wordmemory/com.example.wordmemory.board.BoardM
 | M8 | P2 `data_board_module`、独立 Launcher、共享 `core_data` Room、MPAndroidChart 柱状图/饼图、CSV 导出 | 看板骨架、图表与文件导出完成 |
 | 自选 | 错题卡片 Bitmap 生成、FileProvider、系统分享 | 错题图片卡片分享完成 |
 | 全局 | StateLayout 四态、统一 Toast/字体/间距、错误重试、ViewModel 生命周期 | 全局状态 UI 统一完成 |
+| M9 | 课程开发文档、10 页答辩 PPT 文案、3 分钟录屏脚本、验收问答卷 | 答辩材料完成 |
 
 ## 7. 文档索引
 
@@ -177,3 +181,6 @@ adb shell am start -n com.example.wordmemory/com.example.wordmemory.board.BoardM
 - [自选：错题卡片图片分享](docs/08-错题卡片分享.md)
 - [统一状态与 UI 规范](docs/09-统一状态与UI规范.md)
 - [课程设计开发文档（可直接导出 PDF）](docs/10-课程设计开发文档.md)
+- [答辩 PPT 大纲与逐页文案](docs/11-答辩PPT大纲与文案.md)
+- [3 分钟录屏演示脚本](docs/12-三分钟录屏脚本.md)
+- [验收问答卷](docs/13-验收问答卷.md)
