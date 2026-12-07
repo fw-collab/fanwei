@@ -32,6 +32,7 @@ data class ReminderUiState(
  * - 在权限变化后刷新降级提示。
  */
 class ReminderViewModel(
+    // 只持有 Application Context，避免持有 Activity 造成内存泄漏
     private val appContext: Context,
     private val wordDao: WordDao,
 ) : ViewModel() {

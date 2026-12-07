@@ -123,7 +123,8 @@ danci/
 │  ├─ 10-课程设计开发文档.md
 │  ├─ 11-答辩PPT大纲与文案.md
 │  ├─ 12-三分钟录屏脚本.md
-│  └─ 13-验收问答卷.md
+│  ├─ 13-验收问答卷.md
+│  └─ 14-最终交付与验收自查.md
 ├─ core_data/schemas/       # Room 导出的数据库 schema
 ├─ gradle/wrapper/          # Gradle Wrapper
 ├─ gradlew
@@ -168,6 +169,7 @@ adb shell am start -n com.example.wordmemory/com.example.wordmemory.board.BoardM
 | 自选 | 错题卡片 Bitmap 生成、FileProvider、系统分享 | 错题图片卡片分享完成 |
 | 全局 | StateLayout 四态、统一 Toast/字体/间距、错误重试、ViewModel 生命周期 | 全局状态 UI 统一完成 |
 | M9 | 课程开发文档、10 页答辩 PPT 文案、3 分钟录屏脚本、验收问答卷 | 答辩材料完成 |
+| 最终 | 代码审查、注释补全、WorkManager/IO/横竖屏隐患修复、打包与交付自查 | 最终交付材料完成 |
 
 ## 7. 文档索引
 
@@ -184,3 +186,4 @@ adb shell am start -n com.example.wordmemory/com.example.wordmemory.board.BoardM
 - [答辩 PPT 大纲与逐页文案](docs/11-答辩PPT大纲与文案.md)
 - [3 分钟录屏演示脚本](docs/12-三分钟录屏脚本.md)
 - [验收问答卷](docs/13-验收问答卷.md)
+- [最终交付与验收自查](docs/14-最终交付与验收自查.md)

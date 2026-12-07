@@ -25,6 +25,7 @@ data class BoardDashboard(
  *
  * 直接使用主 App 的 AppDatabase / DAO，因为 board 模块最终运行在同一个 APK、同一个进程里。
  * 数据库文件是主 App 的 word_memory.db，不复制、不另建库。
+ * 这里的所有方法都是只读查询，不调用任何 insert/update/delete。
  */
 class BoardRepository(private val db: AppDatabase) {
 

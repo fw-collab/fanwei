@@ -13,6 +13,7 @@ import com.example.wordmemory.notification.NotificationHelper
  * 只负责：
  * - 绑定 NavHostFragment
  * - 让 BottomNavigationView 跟随 NavController
+ * - 提前创建通知通道
  *
  * 不在这里做数据库访问、不写业务逻辑。
  */

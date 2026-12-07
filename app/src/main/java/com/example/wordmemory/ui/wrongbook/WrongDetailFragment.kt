@@ -151,7 +151,10 @@ class WrongDetailFragment : Fragment() {
                 val uri = withContext(Dispatchers.IO) {
                     WrongCardGenerator.saveToCache(appContext, bitmap, item.wordId)
                 }
-                shareUri(uri)
+                // 页面已经销毁时不再启动分享，避免使用失效的 Activity Context
+                if (isAdded && _binding != null) {
+                    shareUri(uri)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

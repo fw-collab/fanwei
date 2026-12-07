@@ -63,6 +63,8 @@ class WordListFragment : Fragment() {
     }
 
     private lateinit var adapter: WordListAdapter
+    private var activeDialogBinding: DialogWordEditBinding? = null
+    private var activeDialogWord: Word? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -110,6 +112,9 @@ class WordListFragment : Fragment() {
                 }
             }
         }
+
+        // 横竖屏重建时恢复未提交的新增/编辑弹窗草稿
+        restoreWordDialog(savedInstanceState)
     }
 
     override fun onResume() {
@@ -216,15 +221,14 @@ class WordListFragment : Fragment() {
     /**
      * 新增或编辑单词。
      * existing 为 null 时是新增，否则是编辑。
+     * draft 只在横竖屏重建恢复时使用。
      */
-    private fun showWordDialog(existing: Word?) {
+    private fun showWordDialog(existing: Word?, draft: WordDialogDraft? = null) {
         val dialogBinding = DialogWordEditBinding.inflate(layoutInflater)
 
-        if (existing != null) {
-            dialogBinding.etSpelling.setText(existing.spelling)
-            dialogBinding.etPhonetic.setText(existing.phonetic)
-            dialogBinding.etMeaning.setText(existing.meaning)
-        }
+        dialogBinding.etSpelling.setText(draft?.spelling ?: existing?.spelling.orEmpty())
+        dialogBinding.etPhonetic.setText(draft?.phonetic ?: existing?.phonetic.orEmpty())
+        dialogBinding.etMeaning.setText(draft?.meaning ?: existing?.meaning.orEmpty())
 
         val dialog = MaterialAlertDialogBuilder(requireContext())
             .setTitle(
@@ -234,6 +238,15 @@ class WordListFragment : Fragment() {
             .setNegativeButton(R.string.word_cancel, null)
             .setPositiveButton(R.string.word_save, null)
             .create()
+
+        activeDialogBinding = dialogBinding
+        activeDialogWord = existing
+        dialog.setOnDismissListener {
+            if (activeDialogBinding === dialogBinding) {
+                activeDialogBinding = null
+                activeDialogWord = null
+            }
+        }
 
         dialog.setOnShowListener {
             dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
@@ -273,6 +286,83 @@ class WordListFragment : Fragment() {
         dialog.show()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        val dialogBinding = activeDialogBinding ?: return
+
+        outState.putBoolean(KEY_DIALOG_OPEN, true)
+        outState.putString(KEY_DRAFT_SPELLING, dialogBinding.etSpelling.text?.toString().orEmpty())
+        outState.putString(KEY_DRAFT_PHONETIC, dialogBinding.etPhonetic.text?.toString().orEmpty())
+        outState.putString(KEY_DRAFT_MEANING, dialogBinding.etMeaning.text?.toString().orEmpty())
+
+        activeDialogWord?.let { word ->
+            outState.putLong(KEY_EXISTING_ID, word.id)
+            outState.putString(KEY_EXISTING_SPELLING, word.spelling)
+            outState.putString(KEY_EXISTING_PHONETIC, word.phonetic)
+            outState.putString(KEY_EXISTING_MEANING, word.meaning)
+            outState.putString(KEY_EXISTING_EXAMPLE, word.example)
+            outState.putInt(KEY_EXISTING_MASTERY, word.masteryLevel)
+            outState.putLong(KEY_EXISTING_CREATED_AT, word.createdAt)
+            outState.putInt(KEY_EXISTING_MEMORY_LEVEL, word.memoryLevel)
+            outState.putLong(KEY_EXISTING_NEXT_REVIEW, word.nextReviewTime ?: -1L)
+        }
+    }
+
+    /** 横竖屏重建后恢复弹窗内容；不恢复校验错误状态。 */
+    private fun restoreWordDialog(savedInstanceState: Bundle?) {
+        if (savedInstanceState?.getBoolean(KEY_DIALOG_OPEN, false) != true) return
+
+        val existingId = savedInstanceState.getLong(KEY_EXISTING_ID, -1L)
+        val existing = if (existingId > 0) {
+            Word(
+                id = existingId,
+                spelling = savedInstanceState.getString(KEY_EXISTING_SPELLING).orEmpty(),
+                phonetic = savedInstanceState.getString(KEY_EXISTING_PHONETIC).orEmpty(),
+                meaning = savedInstanceState.getString(KEY_EXISTING_MEANING).orEmpty(),
+                example = savedInstanceState.getString(KEY_EXISTING_EXAMPLE),
+                masteryLevel = savedInstanceState.getInt(KEY_EXISTING_MASTERY, 0),
+                createdAt = savedInstanceState.getLong(KEY_EXISTING_CREATED_AT, 0L),
+                memoryLevel = savedInstanceState.getInt(KEY_EXISTING_MEMORY_LEVEL, 0),
+                nextReviewTime = savedInstanceState
+                    .getLong(KEY_EXISTING_NEXT_REVIEW, -1L)
+                    .takeIf { it >= 0 },
+            )
+        } else {
+            null
+        }
+
+        showWordDialog(
+            existing = existing,
+            draft = WordDialogDraft(
+                spelling = savedInstanceState.getString(KEY_DRAFT_SPELLING).orEmpty(),
+                phonetic = savedInstanceState.getString(KEY_DRAFT_PHONETIC).orEmpty(),
+                meaning = savedInstanceState.getString(KEY_DRAFT_MEANING).orEmpty(),
+            ),
+        )
+    }
+
+    private data class WordDialogDraft(
+        val spelling: String,
+        val phonetic: String,
+        val meaning: String,
+    )
+
+    private companion object {
+        const val KEY_DIALOG_OPEN = "word_dialog_open"
+        const val KEY_DRAFT_SPELLING = "word_draft_spelling"
+        const val KEY_DRAFT_PHONETIC = "word_draft_phonetic"
+        const val KEY_DRAFT_MEANING = "word_draft_meaning"
+        const val KEY_EXISTING_ID = "word_existing_id"
+        const val KEY_EXISTING_SPELLING = "word_existing_spelling"
+        const val KEY_EXISTING_PHONETIC = "word_existing_phonetic"
+        const val KEY_EXISTING_MEANING = "word_existing_meaning"
+        const val KEY_EXISTING_EXAMPLE = "word_existing_example"
+        const val KEY_EXISTING_MASTERY = "word_existing_mastery"
+        const val KEY_EXISTING_CREATED_AT = "word_existing_created_at"
+        const val KEY_EXISTING_MEMORY_LEVEL = "word_existing_memory_level"
+        const val KEY_EXISTING_NEXT_REVIEW = "word_existing_next_review"
+    }
+
     private fun confirmDelete(word: Word) {
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.word_delete_title)
@@ -286,6 +376,9 @@ class WordListFragment : Fragment() {
 
     override fun onDestroyView() {
         binding.wordRecycler.adapter = null
+        // 避免 Fragment view 已销毁后还持有弹窗输入控件
+        activeDialogBinding = null
+        activeDialogWord = null
         _binding = null
         super.onDestroyView()
     }

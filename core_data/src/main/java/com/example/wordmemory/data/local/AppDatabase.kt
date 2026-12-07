@@ -16,7 +16,10 @@ import com.example.wordmemory.data.local.entity.WrongRecord
 /**
  * 单词记忆 App 的 Room 数据库。
  *
- * 当前版本只包含三张表：
+ * 该文件位于共享模块 :core_data，主 App 和 P2 看板共同依赖；
+ * 两边使用同一个 AppDatabase 单例和同一个 word_memory.db 文件。
+ *
+ * 当前版本包含三张表：
  * - words：单词
  * - review_records：复习记录
  * - wrong_records：错题记录

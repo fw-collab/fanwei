@@ -20,8 +20,11 @@ object ReminderScheduler {
     private const val REMINDER_HOUR = 20
 
     /** 确保每日提醒任务存在；重复调用不会产生多个任务。 */
+    @Synchronized
     fun ensureScheduled(context: Context, now: Long = System.currentTimeMillis()): Boolean {
         return try {
+            // 唯一任务名 + KEEP：如果任务已经存在，WorkManager 会保留旧任务，不重复入队。
+            // 这样 WordListFragment 反复创建、进程重启后再次调用，都不会产生多个 20:00 任务。
             val request = PeriodicWorkRequestBuilder<RemindWorker>(1, TimeUnit.DAYS)
                 .setInitialDelay(initialDelayMillis(now), TimeUnit.MILLISECONDS)
                 .addTag(WORK_NAME)
@@ -34,6 +37,7 @@ object ReminderScheduler {
             )
             true
         } catch (e: Exception) {
+            // 调度失败不阻塞页面，首页仍能使用复习功能
             false
         }
     }
