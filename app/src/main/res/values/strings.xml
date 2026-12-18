@@ -58,7 +58,7 @@
     <string name="notification_permission_message">开启通知后，App 会每 2 小时检查待复习单词并提醒你。若关闭通知，首页仍会显示待复习数量，但不会弹出提醒。</string>
     <string name="notification_permission_allow">去开启</string>
     <string name="notification_permission_later">暂不开启</string>
-    <string name="notification_permission_off">通知权限未开启，可在 App 内查看待复习</string>
+    <string name="notification_permission_off">通知权限未开启，可在复习页手动查看待复习</string>
     <string name="notification_open_settings">去开启</string>
     <string name="reminder_due_format">待复习 %1$d 个单词</string>
     <string name="reminder_no_due">暂无待复习单词</string>
@@ -129,6 +129,7 @@
     <string name="setting_notification_dialog_allow">去开启</string>
     <string name="setting_notification_dialog_later">暂不开启</string>
     <string name="setting_open_notification_settings">去开启通知</string>
+    <string name="setting_permission_denied_tag">未授权</string>
 
     <string name="state_loading">正在加载…</string>
     <string name="state_retry">重新加载</string>

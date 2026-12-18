@@ -5,6 +5,7 @@ import com.example.wordmemory.core.ui.ToastUtils
 import com.example.wordmemory.data.seed.SeedImportResult
 import com.example.wordmemory.data.seed.WordSeedImporter
 import com.example.wordmemory.data.settings.ReminderSettingsStore
+import com.example.wordmemory.notification.NotificationHelper
 import com.example.wordmemory.work.ReminderScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,9 +29,10 @@ class WordMemoryApplication : Application() {
         super.onCreate()
 
         applicationScope.launch {
-            // 进程启动时按 DataStore 中保存的开关恢复定时提醒任务
+            // 进程启动时按 DataStore 中保存的开关 + 实时通知权限恢复提醒任务
             val reminderEnabled = ReminderSettingsStore(applicationContext).reminderEnabled.first()
-            if (reminderEnabled) {
+            val canNotify = NotificationHelper.areNotificationsEnabled(applicationContext)
+            if (reminderEnabled && canNotify) {
                 ReminderScheduler.ensureScheduled(applicationContext)
             } else {
                 ReminderScheduler.cancel(applicationContext)

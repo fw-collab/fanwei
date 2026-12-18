@@ -85,22 +85,18 @@ class SettingViewModel(
         settingsJob?.cancel()
         settingsJob = settingsStore.reminderEnabled
             .onEach { enabled ->
+                // 权限状态实时读取，不存入 DataStore
+                val notificationsEnabled =
+                    NotificationHelper.areNotificationsEnabled(appContext)
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         reminderEnabled = enabled,
+                        notificationsEnabled = notificationsEnabled,
                         errorMessage = null,
                     )
                 }
-
-                if (enabled) {
-                    val scheduled = ReminderScheduler.ensureScheduled(appContext)
-                    if (!scheduled) {
-                        _events.emit("提醒任务调度失败，请稍后重试")
-                    }
-                } else {
-                    ReminderScheduler.cancel(appContext)
-                }
+                syncReminder(enabled, notificationsEnabled)
             }
             .catch { throwable ->
                 _uiState.update {
@@ -257,18 +253,17 @@ Binding.bottomNav.selectedItemId = R.id.reviewFragment
 
 打开开关时：
 
-- Android 13+ 检查 `POST_NOTIFICATIONS`；
-- 未授权先弹应用自己的解释框；
-- 点“去开启”调用 `ActivityResultContracts.RequestPermission()` 请求系统权限；
-- 用户拒绝后开关仍然可用，设置页显示：
+- 实时检查 `POST_NOTIFICATIONS`，权限状态不写入 DataStore；
+- 未授权直接弹系统权限申请（`ActivityResultContracts.RequestPermission()`）；
+- 只有开关打开且权限已授权时才启动 Worker；
+- 已有通知权限时直接写 DataStore 并启动 Worker；
+- 用户拒绝后 Worker 保持取消，设置页显示开关旁“未授权”和提示：
 
 ```text
-通知权限未开启，可在 App 内查看待复习
+通知权限未开启，可在复习页手动查看待复习
 ```
 
-并提供“去开启通知”跳转系统通知设置。
-
-首页使用同一个字符串显示降级条，文案保持一致。
+同时提供“去开启通知”跳转系统通知设置。首页使用同一文案显示降级条。
 
 ## 8. 启动时恢复
 
@@ -296,8 +291,9 @@ applicationScope.launch {
 设置页显示复习提醒开关
 开关关闭后写入 DataStore
 重启 App 后开关状态保留
-打开开关弹出通知权限解释框
-拒绝权限后开关仍可用，设置页显示降级文案
+打开开关弹出系统权限申请
+拒绝权限后不启动 Worker，开关旁显示“未授权”
+设置页显示降级文案“通知权限未开启，可在复习页手动查看待复习”
 DataStore 文件：files/datastore/reminder_settings.preferences_pb
 ```
 

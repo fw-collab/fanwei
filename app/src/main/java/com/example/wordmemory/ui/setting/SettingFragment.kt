@@ -20,7 +20,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.example.wordmemory.R
 import com.example.wordmemory.core.ui.ToastUtils
 import com.example.wordmemory.databinding.FragmentSettingBinding
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 
 /**
@@ -103,8 +102,9 @@ class SettingFragment : Fragment() {
         binding.switchReminder.isEnabled = !state.isLoading
         isRendering = false
 
-        // 通知权限关闭时，设置页显示降级提示；开关仍然可以正常使用
+        // 通知权限关闭时，设置页显示降级提示和“未授权”标签
         binding.permissionBanner.isVisible = !state.notificationsEnabled
+        binding.tvPermissionStatus.isVisible = !state.notificationsEnabled
 
         when {
             state.isLoading -> binding.stateLayout.showLoading()
@@ -124,14 +124,8 @@ class SettingFragment : Fragment() {
         ) == android.content.pm.PackageManager.PERMISSION_GRANTED
         if (granted) return
 
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.setting_notification_dialog_title)
-            .setMessage(R.string.setting_notification_dialog_message)
-            .setNegativeButton(R.string.setting_notification_dialog_later, null)
-            .setPositiveButton(R.string.setting_notification_dialog_allow) { _, _ ->
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-            .show()
+        // 打开开关时实时检查；未授权直接弹系统权限申请
+        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     private fun openNotificationSettings() {

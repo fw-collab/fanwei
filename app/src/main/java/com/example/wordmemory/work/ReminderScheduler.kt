@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.example.wordmemory.notification.NotificationHelper
 import java.util.concurrent.TimeUnit
 
 /**
@@ -25,6 +26,11 @@ object ReminderScheduler {
     @Synchronized
     fun ensureScheduled(context: Context): Boolean {
         return try {
+            // 没有通知权限时不允许启动 Worker，避免后台空跑
+            if (!NotificationHelper.areNotificationsEnabled(context)) {
+                return false
+            }
+
             val workManager = WorkManager.getInstance(context)
             // 清理老版本的每日 20:00 任务，避免与新任务重复发通知
             workManager.cancelUniqueWork(LEGACY_WORK_NAME)

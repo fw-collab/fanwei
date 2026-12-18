@@ -30,9 +30,11 @@ data class SettingUiState(
 /**
  * 设置页 ViewModel。
  *
- * DataStore 中保存提醒开关；监听开关状态变化后：
- * - true：ReminderScheduler.ensureScheduled() 启动每 2 小时 Worker；
- * - false：ReminderScheduler.cancel() 取消 Worker。
+ * DataStore 中只保存“提醒开关”偏好；
+ * 通知权限不写入 DataStore，每次收集开关、权限回调、页面恢复时都实时检查。
+ *
+ * 只有“开关打开 + 通知权限已授权”时才启动每 2 小时 Worker；
+ * 其他情况一律取消 Worker。
  */
 class SettingViewModel(
     private val settingsStore: ReminderSettingsStore,
@@ -60,22 +62,17 @@ class SettingViewModel(
         settingsJob?.cancel()
         settingsJob = settingsStore.reminderEnabled
             .onEach { enabled ->
+                // 权限状态实时读取，不存入 DataStore
+                val notificationsEnabled = NotificationHelper.areNotificationsEnabled(appContext)
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         reminderEnabled = enabled,
+                        notificationsEnabled = notificationsEnabled,
                         errorMessage = null,
                     )
                 }
-
-                if (enabled) {
-                    val scheduled = ReminderScheduler.ensureScheduled(appContext)
-                    if (!scheduled) {
-                        _events.emit("提醒任务调度失败，请稍后重试")
-                    }
-                } else {
-                    ReminderScheduler.cancel(appContext)
-                }
+                syncReminder(enabled, notificationsEnabled)
             }
             .catch { throwable ->
                 _uiState.update {
@@ -86,6 +83,18 @@ class SettingViewModel(
                 }
             }
             .launchIn(viewModelScope)
+    }
+
+    /** 开关和权限联动：只有两者都为 true 才启动 Worker。 */
+    private fun syncReminder(enabled: Boolean, notificationsEnabled: Boolean) {
+        if (!enabled || !notificationsEnabled) {
+            ReminderScheduler.cancel(appContext)
+            return
+        }
+
+        if (!ReminderScheduler.ensureScheduled(appContext)) {
+            _events.tryEmit("提醒任务调度失败，请稍后重试")
+        }
     }
 
     /** 开关点击后写入 DataStore；Flow 收到新值后自动启停 Worker。 */
@@ -102,15 +111,16 @@ class SettingViewModel(
         }
     }
 
-    /** 权限弹窗或系统设置返回后刷新通知权限状态。 */
+    /** 权限弹窗或系统设置返回后刷新通知权限状态，并同步 Worker。 */
     fun refreshPermission() {
-        _uiState.update {
-            it.copy(notificationsEnabled = NotificationHelper.areNotificationsEnabled(appContext))
-        }
+        val notificationsEnabled = NotificationHelper.areNotificationsEnabled(appContext)
+        _uiState.update { it.copy(notificationsEnabled = notificationsEnabled) }
+        syncReminder(_uiState.value.reminderEnabled, notificationsEnabled)
     }
 
     fun onPermissionResult(granted: Boolean) {
         _uiState.update { it.copy(notificationsEnabled = granted) }
+        syncReminder(_uiState.value.reminderEnabled, granted)
     }
 
     /** DataStore 读取失败时重新订阅。 */
