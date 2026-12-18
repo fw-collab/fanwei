@@ -1,6 +1,8 @@
 package com.example.wordmemory.data.repository
 
-import com.example.wordmemory.data.local.dao.WordDao
+import androidx.room.withTransaction
+import com.example.wordmemory.data.local.AppDatabase
+import com.example.wordmemory.data.local.entity.ReviewRecord
 import com.example.wordmemory.data.local.entity.Word
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -15,7 +17,10 @@ import kotlinx.coroutines.withContext
  * - 写操作：suspend + Dispatchers.IO，避免阻塞主线程；
  * - 所有数据库异常在 Repository 内捕获并封装为 Result，交给 ViewModel 决定如何提示。
  */
-class WordRepository(private val wordDao: WordDao) {
+class WordRepository(private val db: AppDatabase) {
+
+    private val wordDao = db.wordDao()
+    private val reviewRecordDao = db.reviewRecordDao()
 
     /** 观察全部单词，按创建时间倒序。 */
     fun observeWords(): Flow<List<Word>> {
@@ -27,24 +32,54 @@ class WordRepository(private val wordDao: WordDao) {
         wordDao.getAllOnce()
     }
 
-    /** 观察当前时间已到期的复习队列。 */
+    /** 观察当前时间已到期的复习队列；与复习页一样通过 INNER JOIN 要求存在复习记录。 */
     fun observeDueWords(now: Long): Flow<List<Word>> {
-        return wordDao.observeDueWords(now).flowOn(Dispatchers.IO)
+        return reviewRecordDao.observeDueWords(now).flowOn(Dispatchers.IO)
     }
 
     /** 一次性读取当前到期的复习队列。 */
     suspend fun getDueWords(now: Long): Result<List<Word>> = dbCall {
-        wordDao.getDueWords(now)
+        reviewRecordDao.getDueWords(now)
     }
 
-    /** 新增单词。 */
+    /**
+     * 新增单词，并同步创建一条初始 ReviewRecord。
+     * ReviewDao 的待复习队列使用 INNER JOIN，如果没有这条记录，手动新增的词不会进入复习页。
+     */
     suspend fun insert(word: Word): Result<Long> = dbCall {
-        wordDao.insert(word)
+        db.withTransaction {
+            val wordId = wordDao.insert(word)
+            reviewRecordDao.insert(
+                ReviewRecord(
+                    wordId = wordId,
+                    reviewedAt = System.currentTimeMillis(),
+                    result = false,
+                    quality = 0,
+                    durationSeconds = 0,
+                )
+            )
+            wordId
+        }
     }
 
-    /** 批量新增单词。 */
+    /** 批量新增单词，并为每条记录创建初始 ReviewRecord。 */
     suspend fun insertAll(words: List<Word>): Result<List<Long>> = dbCall {
-        wordDao.insertAll(words)
+        db.withTransaction {
+            val ids = wordDao.insertAll(words)
+            val now = System.currentTimeMillis()
+            reviewRecordDao.insertAll(
+                ids.map { wordId ->
+                    ReviewRecord(
+                        wordId = wordId,
+                        reviewedAt = now,
+                        result = false,
+                        quality = 0,
+                        durationSeconds = 0,
+                    )
+                }
+            )
+            ids
+        }
     }
 
     /** 修改单词。 */

@@ -1,8 +1,12 @@
 package com.example.wordmemory.data.seed
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.room.withTransaction
 import com.example.wordmemory.data.local.AppDatabase
+import com.example.wordmemory.data.local.dao.ReviewRecordDao
+import com.example.wordmemory.data.local.dao.WordDao
+import com.example.wordmemory.data.local.entity.ReviewRecord
 import com.example.wordmemory.data.local.entity.Word
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -37,17 +41,20 @@ sealed interface SeedImportResult {
  * 列顺序：word, translation, phonetic, example
  *
  * 说明：当前项目中 memoryLevel / nextReviewTime 是 Word 的复习计划字段；
- * ReviewRecord 只记录用户真实完成复习的历史，不能为“导入”伪造一条复习记录。
- * 因此这里为每个新词写入 Word 的 memoryLevel=0、nextReviewTime=now+5min，
- * 复习队列（next_review_time <= now）会在 5 分钟后选中这些词。
+ * ReviewRecord 记录复习历史，同时 ReviewDao 的队列查询通过 INNER JOIN
+ * 要求单词存在一条复习记录。
+ *
+ * 导入时因此会：
+ * 1. 写入 Word：memoryLevel=0、nextReviewTime=now（立即可复习）；
+ * 2. 为每个新词写入一条初始 ReviewRecord（quality=0 作为种子标记，不计入看板统计）。
  */
 object WordSeedImporter {
 
     const val ASSET_NAME = "cet4_words.csv"
-    const val INITIAL_REVIEW_DELAY_MS = 5 * 60 * 1000L
 
     private const val PREFS_NAME = "word_seed_prefs"
     private const val KEY_CET4_IMPORTED = "cet4_imported"
+    private const val KEY_CET4_REVIEW_REPAIRED = "cet4_review_repaired"
 
     private val importMutex = Mutex()
     private val _state = MutableStateFlow<SeedImportState>(SeedImportState.Idle)
@@ -72,8 +79,13 @@ object WordSeedImporter {
                 try {
                     val db = AppDatabase.getInstance(appContext)
                     val wordDao = db.wordDao()
+                    val reviewRecordDao = db.reviewRecordDao()
 
                     if (prefs.getBoolean(KEY_CET4_IMPORTED, false)) {
+                        // 旧版本导入的种子词没有 ReviewRecord，升级后做一次兼容修复
+                        if (!prefs.getBoolean(KEY_CET4_REVIEW_REPAIRED, false)) {
+                            repairLegacySeedIfNeeded(db, prefs, wordDao, reviewRecordDao)
+                        }
                         return@withContext SeedImportResult.AlreadyImported(wordDao.countAll())
                     }
 
@@ -101,16 +113,31 @@ object WordSeedImporter {
                             // 让 CSV 前面的词排在列表前面（列表按 created_at DESC 排序）
                             createdAt = now - index,
                             memoryLevel = 0,
-                            nextReviewTime = now + INITIAL_REVIEW_DELAY_MS,
+                            // 种子词导入后立即可复习
+                            nextReviewTime = now,
                         )
                     }
 
-                    // 批量插入放在一个事务里：要么全部写入，要么全部回滚
+                    // Word 和 ReviewRecord 放在同一个事务中，避免出现“有词但没有复习记录”
                     db.withTransaction {
-                        wordDao.insertWords(words)
+                        val wordIds = wordDao.insertWords(words)
+                        val records = wordIds.map { wordId ->
+                            ReviewRecord(
+                                wordId = wordId,
+                                reviewedAt = now,
+                                result = false,
+                                // quality=0 是种子初始记录标记，看板统计会排除
+                                quality = 0,
+                                durationSeconds = 0,
+                            )
+                        }
+                        reviewRecordDao.insertAll(records)
                     }
 
-                    prefs.edit().putBoolean(KEY_CET4_IMPORTED, true).apply()
+                    prefs.edit()
+                        .putBoolean(KEY_CET4_IMPORTED, true)
+                        .putBoolean(KEY_CET4_REVIEW_REPAIRED, true)
+                        .apply()
                     _state.value = SeedImportState.Success(words.size)
                     SeedImportResult.Success(
                         importedCount = words.size,
@@ -125,6 +152,43 @@ object WordSeedImporter {
                 }
             }
         }
+    }
+
+    /**
+     * 旧版本数据库只插入了 Word、没有插入 ReviewRecord。
+     * 升级后如果发现没有任何复习记录，就为现有单词补一条初始记录，
+     * 并把 nextReviewTime 调整为当前时间，让复习队列马上能查到。
+     */
+    private suspend fun repairLegacySeedIfNeeded(
+        db: AppDatabase,
+        prefs: SharedPreferences,
+        wordDao: WordDao,
+        reviewRecordDao: ReviewRecordDao,
+    ) {
+        val hasReviewRecords = reviewRecordDao.getAllOnce().isNotEmpty()
+        if (!hasReviewRecords) {
+            val words = wordDao.getAllOnce()
+            if (words.isNotEmpty()) {
+                val now = System.currentTimeMillis()
+                db.withTransaction {
+                    words.forEach { word ->
+                        wordDao.update(word.copy(nextReviewTime = now))
+                    }
+                    reviewRecordDao.insertAll(
+                        words.map { word ->
+                            ReviewRecord(
+                                wordId = word.id,
+                                reviewedAt = now,
+                                result = false,
+                                quality = 0,
+                                durationSeconds = 0,
+                            )
+                        }
+                    )
+                }
+            }
+        }
+        prefs.edit().putBoolean(KEY_CET4_REVIEW_REPAIRED, true).apply()
     }
 
     private fun readCsv(context: Context): ParsedCsv {

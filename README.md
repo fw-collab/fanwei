@@ -125,7 +125,8 @@ danci/
 │  ├─ 12-三分钟录屏脚本.md
 │  ├─ 13-验收问答卷.md
 │  ├─ 14-最终交付与验收自查.md
-│  └─ 15-内置CET4词库导入.md
+│  ├─ 15-内置CET4词库导入.md
+│  └─ 16-复习队列修复说明.md
 ├─ core_data/schemas/       # Room 导出的数据库 schema
 ├─ gradle/wrapper/          # Gradle Wrapper
 ├─ gradlew
@@ -172,6 +173,7 @@ adb shell am start -n com.example.wordmemory/com.example.wordmemory.board.BoardM
 | M9 | 课程开发文档、10 页答辩 PPT 文案、3 分钟录屏脚本、验收问答卷 | 答辩材料完成 |
 | 最终 | 代码审查、注释补全、WorkManager/IO/横竖屏隐患修复、打包与交付自查 | 最终交付材料完成 |
 | 词库 | assets CET-4 160 词、WordSeedImporter、首次启动导入、DataStore/SP 防重 | 内置词库完成 |
+| 修复 | 种子词同步 ReviewRecord、ReviewDao INNER JOIN 队列、立即可复习 | 复习主流程修复完成 |
 
 ## 7. 文档索引
 
@@ -190,3 +192,4 @@ adb shell am start -n com.example.wordmemory/com.example.wordmemory.board.BoardM
 - [验收问答卷](docs/13-验收问答卷.md)
 - [最终交付与验收自查](docs/14-最终交付与验收自查.md)
 - [内置 CET-4 词库导入](docs/15-内置CET4词库导入.md)
+- [复习队列修复说明](docs/16-复习队列修复说明.md)

@@ -23,7 +23,7 @@ class RemindWorker(
     override suspend fun doWork(): Result {
         return try {
             val dueWords = AppDatabase.getInstance(applicationContext)
-                .wordDao()
+                .reviewRecordDao()
                 .getDueWords(System.currentTimeMillis())
 
             if (dueWords.isNotEmpty()) {

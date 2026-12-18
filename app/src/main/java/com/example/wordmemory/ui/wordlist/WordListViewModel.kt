@@ -185,8 +185,8 @@ class WordListViewModel(
             return object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    val dao = AppDatabase.getInstance(context.applicationContext).wordDao()
-                    return WordListViewModel(WordRepository(dao)) as T
+                    val db = AppDatabase.getInstance(context.applicationContext)
+                    return WordListViewModel(WordRepository(db)) as T
                 }
             }
         }

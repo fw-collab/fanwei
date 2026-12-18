@@ -28,9 +28,12 @@ class ReviewRepository(private val db: AppDatabase) {
     private val reviewRecordDao = db.reviewRecordDao()
     private val wrongRecordDao = db.wrongRecordDao()
 
-    /** 观察当前已经到期的复习队列。 */
+    /**
+     * 观察当前已经到期的复习队列。
+     * 使用 ReviewRecordDao 的 INNER JOIN 查询，确保只有同时存在复习记录的单词进入队列。
+     */
     fun observeDueWords(now: Long): Flow<List<Word>> {
-        return wordDao.observeDueWords(now).flowOn(Dispatchers.IO)
+        return reviewRecordDao.observeDueWords(now).flowOn(Dispatchers.IO)
     }
 
     /**
