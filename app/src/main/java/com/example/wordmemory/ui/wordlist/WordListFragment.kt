@@ -128,6 +128,10 @@ class WordListFragment : Fragment() {
         binding.swipeRefresh.isRefreshing = state.isRefreshing
 
         when {
+            state.isSeeding -> {
+                binding.stateLayout.showLoading("正在导入 CET-4 词库…")
+            }
+
             state.errorMessage != null -> {
                 binding.stateLayout.showError(state.errorMessage) {
                     viewModel.retry()

@@ -8,6 +8,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.wordmemory.data.local.AppDatabase
 import com.example.wordmemory.data.local.entity.Word
 import com.example.wordmemory.data.repository.WordRepository
+import com.example.wordmemory.data.seed.SeedImportState
+import com.example.wordmemory.data.seed.WordSeedImporter
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +27,7 @@ import kotlinx.coroutines.launch
 data class WordListUiState(
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
+    val isSeeding: Boolean = false,
     val errorMessage: String? = null,
     val words: List<Word> = emptyList(),
 )
@@ -41,9 +44,23 @@ class WordListViewModel(
     val events: SharedFlow<String> = _events.asSharedFlow()
 
     private var wordsJob: Job? = null
+    private var seedStateJob: Job? = null
 
     init {
         observeWords()
+        observeSeedState()
+    }
+
+    /** 监听 Application 的后台导入状态：导入中显示加载态，完成后 Flow 自动刷新。 */
+    private fun observeSeedState() {
+        seedStateJob?.cancel()
+        seedStateJob = WordSeedImporter.state
+            .onEach { seedState ->
+                _uiState.update {
+                    it.copy(isSeeding = seedState is SeedImportState.Importing)
+                }
+            }
+            .launchIn(viewModelScope)
     }
 
     private fun observeWords() {
@@ -77,7 +94,8 @@ class WordListViewModel(
     }
 
     /** 下拉刷新：重新读一次数据库快照，Flow 仍会继续监听后续变化。 */
-    fun refresh() {        if (_uiState.value.isRefreshing) return
+    fun refresh() {
+        if (_uiState.value.isRefreshing) return
         _uiState.update { it.copy(isRefreshing = true) }
 
         viewModelScope.launch {

@@ -26,6 +26,13 @@ interface WordDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertAll(words: List<Word>): List<Long>
 
+    /**
+     * 批量新增单词的语义化别名，供内置词库导入复用。
+     * 与 insertAll 一样必须在协程中调用，由 Room 在事务中执行。
+     */
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertWords(words: List<Word>): List<Long>
+
     /** 修改单词。 */
     @Update
     suspend fun update(word: Word)
