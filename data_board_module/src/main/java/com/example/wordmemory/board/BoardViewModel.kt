@@ -6,7 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.wordmemory.board.data.BoardRepository
-import com.example.wordmemory.board.export.CsvExportManager
+import com.example.wordmemory.board.export.CsvExporter
 import com.example.wordmemory.data.local.AppDatabase
 import com.example.wordmemory.data.local.entity.ReviewRecord
 import com.github.mikephil.charting.data.BarEntry
@@ -58,7 +58,7 @@ sealed interface CsvExportEvent {
  */
 class BoardViewModel(
     private val repository: BoardRepository,
-    private val csvExportManager: CsvExportManager,
+    private val csvExporter: CsvExporter,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BoardUiState())
@@ -66,6 +66,10 @@ class BoardViewModel(
 
     private val _exportEvents = MutableSharedFlow<CsvExportEvent>(extraBufferCapacity = 1)
     val exportEvents: SharedFlow<CsvExportEvent> = _exportEvents.asSharedFlow()
+
+    /** 页面错误提示事件，Fragment 用它做 Toast；UI 状态里同时保留错误态。 */
+    private val _events = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val events: SharedFlow<String> = _events.asSharedFlow()
 
     private var loading = false
 
@@ -99,12 +103,14 @@ class BoardViewModel(
                     }
                 }
                 .onFailure { throwable ->
+                    val message = throwable.localizedMessage ?: "数据库读取失败"
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            errorMessage = throwable.localizedMessage ?: "数据库读取失败",
+                            errorMessage = message,
                         )
                     }
+                    _events.emit("学习数据读取失败：$message")
                 }
             loading = false
         }
@@ -148,23 +154,22 @@ class BoardViewModel(
         return entries to labels
     }
 
-    /** 把记忆等级分布转换成饼图 Entry；0 级叫“新学”，8 级叫“熟词”。 */
+    /**
+     * 把 0–8 级记忆等级聚合成 6 个展示档位：
+     * 0=未学；1=初识；2-3=短期；4-5=中期；6-7=熟练；8=长期。
+     */
     private fun buildPieEntries(levelCounts: Map<Int, Int>): List<PieEntry> {
-        return (0..8).mapNotNull { level ->
-            val count = levelCounts[level] ?: 0
-            if (count <= 0) {
-                null
-            } else {
-                PieEntry(count.toFloat(), levelLabel(level))
-            }
-        }
-    }
-
-    private fun levelLabel(level: Int): String {
-        return when (level) {
-            0 -> "新学"
-            8 -> "熟词"
-            else -> "${level}级"
+        val categories = listOf(
+            "未学" to listOf(0),
+            "初识" to listOf(1),
+            "短期" to listOf(2, 3),
+            "中期" to listOf(4, 5),
+            "熟练" to listOf(6, 7),
+            "长期" to listOf(8),
+        )
+        return categories.mapNotNull { (label, levels) ->
+            val count = levels.sumOf { level -> levelCounts[level] ?: 0 }
+            if (count <= 0) null else PieEntry(count.toFloat(), label)
         }
     }
 
@@ -177,7 +182,7 @@ class BoardViewModel(
             try {
                 repository.getAllReviewRecords()
                     .onSuccess { records ->
-                        csvExportManager.export(records)
+                        csvExporter.export(records)
                             .onSuccess { info ->
                                 _exportEvents.emit(
                                     CsvExportEvent.Success(
@@ -216,7 +221,7 @@ class BoardViewModel(
                     val db = AppDatabase.getInstance(context.applicationContext)
                     return BoardViewModel(
                         repository = BoardRepository(db),
-                        csvExportManager = CsvExportManager(context.applicationContext),
+                        csvExporter = CsvExporter(context.applicationContext),
                     ) as T
                 }
             }

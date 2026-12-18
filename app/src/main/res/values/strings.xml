@@ -97,6 +97,22 @@
     <string name="stat_placeholder_desc">下一步用聚合查询 + 图表接入学习趋势和掌握度。</string>
     <string name="stat_empty_title">还没有学习数据</string>
     <string name="stat_empty_desc">开始学习并完成复习后，这里会生成统计。</string>
+    <string name="stat_total_words">总词数</string>
+    <string name="stat_today_reviews">今日复习</string>
+    <string name="stat_accuracy">正确率</string>
+    <string name="stat_wrong_total">错题总数</string>
+    <string name="stat_bar_title">近 7 天每日复习</string>
+    <string name="stat_pie_title">记忆等级分布</string>
+    <string name="stat_bar_empty">近 7 天还没有复习记录</string>
+    <string name="stat_pie_empty">还没有单词数据</string>
+    <string name="stat_export">导出 CSV</string>
+    <string name="stat_exporting">导出中…</string>
+    <string name="stat_export_success">已导出 %1$d 条复习记录\n%2$s</string>
+    <string name="stat_export_view">查看</string>
+    <string name="stat_export_failed">导出失败：%1$s</string>
+    <string name="stat_export_no_viewer">没有可打开 CSV 文件的应用</string>
+    <string name="stat_export_chooser">打开 CSV</string>
+    <string name="stat_readonly_hint">数据来自 Room 数据库，本页只读</string>
 
     <string name="setting_eyebrow">SETTINGS</string>
     <string name="setting_title">设置</string>

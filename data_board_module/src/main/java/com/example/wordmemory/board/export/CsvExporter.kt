@@ -31,7 +31,7 @@ data class CsvExportInfo(
  * Android 9 及以下没有 MediaStore.Downloads，降级到应用专属 Download 目录，
  * 通过 FileProvider 提供可读 URI，也不申请存储权限。
  */
-class CsvExportManager(private val context: Context) {
+class CsvExporter(private val context: Context) {
 
     suspend fun export(records: List<ReviewRecord>): Result<CsvExportInfo> {
         return withContext(Dispatchers.IO) {
