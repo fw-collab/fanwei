@@ -13,6 +13,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.wordmemory.R
+import com.example.wordmemory.board.share.WrongCardSharer
 import com.example.wordmemory.core.ui.ToastUtils
 import com.example.wordmemory.core.ui.UiState
 import com.example.wordmemory.data.local.model.WrongWordItem

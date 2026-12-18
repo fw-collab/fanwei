@@ -57,7 +57,7 @@ ksp {
 }
 
 dependencies {
-    implementation(project(":core_data"))
+    implementation(project(":core"))
     implementation(project(":core_ui"))
     // 把 P2 看板作为独立 Launcher Activity 合入同一个 APK，保证同进程访问 Room
     implementation(project(":data_board_module"))
@@ -75,7 +75,6 @@ dependencies {
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("androidx.datastore:datastore-preferences:1.1.7")
-    implementation("com.github.PhilJay:MPAndroidChart:v3.1.0")
     testImplementation("junit:junit:4.13.2")
 
     implementation("androidx.room:room-runtime:2.8.5")

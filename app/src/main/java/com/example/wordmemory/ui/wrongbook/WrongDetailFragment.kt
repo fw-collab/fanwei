@@ -12,6 +12,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import com.example.wordmemory.R
+import com.example.wordmemory.board.share.WrongCardSharer
 import com.example.wordmemory.core.ui.ToastUtils
 import com.example.wordmemory.databinding.FragmentWrongDetailBinding
 import com.google.android.material.dialog.MaterialAlertDialogBuilder

@@ -3,9 +3,9 @@
 
     <application>
         <activity
-            android:name=".BoardMainActivity"
+            android:name=".BoardLauncherActivity"
             android:exported="true"
-            android:icon="@drawable/ic_board"
+            android:icon="@drawable/board_icon"
             android:label="@string/board_title"
             android:launchMode="singleTop"
             android:taskAffinity="com.example.wordmemory.board"
@@ -25,6 +25,17 @@
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/board_file_paths" />
+        </provider>
+
+        <!-- 错题卡片经 FileProvider 暴露 cache 中的 PNG，供系统分享 -->
+        <provider
+            android:name="com.example.wordmemory.board.share.WrongCardFileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/board_wrong_card_paths" />
         </provider>
     </application>
 

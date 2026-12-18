@@ -30,4 +30,5 @@
     <string name="board_export_failed">导出失败：%1$s</string>
     <string name="board_export_no_viewer">没有可打开 CSV 文件的应用</string>
     <string name="board_export_chooser">打开 CSV</string>
+    <string name="board_share_chooser">分享卡片</string>
 </resources>

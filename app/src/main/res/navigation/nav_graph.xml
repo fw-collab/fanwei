@@ -35,11 +35,6 @@
     </fragment>
 
     <fragment
-        android:id="@+id/homeStatFragment"
-        android:name="com.example.wordmemory.ui.stat.HomeStatFragment"
-        android:label="@string/tab_home_stat" />
-
-    <fragment
         android:id="@+id/settingFragment"
         android:name="com.example.wordmemory.ui.setting.SettingFragment"
         android:label="@string/tab_setting" />

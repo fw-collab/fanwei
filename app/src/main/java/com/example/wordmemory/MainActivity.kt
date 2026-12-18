@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.ui.setupWithNavController
+import com.example.wordmemory.board.BoardLauncherActivity
 import com.example.wordmemory.databinding.ActivityMainBinding
 import com.example.wordmemory.notification.NotificationHelper
 
@@ -33,7 +34,20 @@ class MainActivity : AppCompatActivity() {
         val navHostFragment = supportFragmentManager
             .findFragmentById(R.id.navHostFragment) as NavHostFragment
 
-        binding.bottomNav.setupWithNavController(navHostFragment.navController)
+        val navController = navHostFragment.navController
+        binding.bottomNav.setupWithNavController(navController)
+
+        // “数据”入口属于 data_board_module：直接打开伴生模块的看板页面，
+        // 不在 app 内重复实现一套看板界面；返回后仍停留在原来的 Tab。
+        binding.bottomNav.setOnItemSelectedListener { item ->
+            if (item.itemId == R.id.homeStatFragment) {
+                startActivity(Intent(this, BoardLauncherActivity::class.java))
+                false
+            } else {
+                navController.navigate(item.itemId)
+                true
+            }
+        }
 
         handleOpenReviewIntent(intent)
     }

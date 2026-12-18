@@ -1,4 +1,4 @@
-package com.example.wordmemory.ui.wrongbook
+package com.example.wordmemory.board.share
 
 import androidx.core.content.FileProvider
 

@@ -1,7 +1,10 @@
 package com.example.wordmemory
 
 import android.app.Application
+import com.example.wordmemory.core.board.BoardRepositoryLocator
 import com.example.wordmemory.core.ui.ToastUtils
+import com.example.wordmemory.data.board.AppBoardRepository
+import com.example.wordmemory.data.local.AppDatabase
 import com.example.wordmemory.data.seed.SeedImportResult
 import com.example.wordmemory.data.seed.WordSeedImporter
 import com.example.wordmemory.data.settings.ReminderSettingsStore
@@ -27,6 +30,11 @@ class WordMemoryApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+
+        // 看板模块只依赖 core 接口，这里把主 App 的 Room 只读实现注入进去
+        BoardRepositoryLocator.install {
+            AppBoardRepository(AppDatabase.getInstance(applicationContext))
+        }
 
         applicationScope.launch {
             // 进程启动时按 DataStore 中保存的开关 + 实时通知权限恢复提醒任务

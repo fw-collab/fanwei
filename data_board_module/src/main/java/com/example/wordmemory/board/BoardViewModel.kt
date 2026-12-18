@@ -5,10 +5,10 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.example.wordmemory.board.data.BoardRepository
 import com.example.wordmemory.board.export.CsvExporter
+import com.example.wordmemory.core.board.BoardRepository
+import com.example.wordmemory.core.board.BoardRepositoryLocator
 import com.example.wordmemory.core.ui.UiState
-import com.example.wordmemory.data.local.AppDatabase
 import com.example.wordmemory.data.local.entity.ReviewRecord
 import com.github.mikephil.charting.data.BarEntry
 import com.github.mikephil.charting.data.PieEntry
@@ -237,9 +237,11 @@ class BoardViewModel(
             return object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    val db = AppDatabase.getInstance(context.applicationContext)
+                    // 主 App 在 Application 中注册实现；没有宿主时用空实现，页面显示空态
+                    val repository = BoardRepositoryLocator.createOrNull()
+                        ?: EmptyBoardRepository()
                     return BoardViewModel(
-                        repository = BoardRepository(db),
+                        repository = repository,
                         csvExporter = CsvExporter(context.applicationContext),
                     ) as T
                 }

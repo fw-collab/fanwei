@@ -1,27 +1,21 @@
-package com.example.wordmemory.ui.stat
+package com.example.wordmemory.board
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
+import androidx.activity.viewModels
+import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
-import androidx.fragment.app.Fragment
-import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.example.wordmemory.R
-import com.example.wordmemory.board.BoardUiState
-import com.example.wordmemory.board.BoardViewModel
-import com.example.wordmemory.board.CsvExportEvent
+import com.example.wordmemory.board.databinding.ActivityBoardMainBinding
+import com.example.wordmemory.board.databinding.ItemBoardLevelBinding
 import com.example.wordmemory.core.ui.ToastUtils
 import com.example.wordmemory.core.ui.UiState
-import com.example.wordmemory.databinding.FragmentHomeStatBinding
 import com.github.mikephil.charting.charts.BarChart
 import com.github.mikephil.charting.charts.PieChart
 import com.github.mikephil.charting.components.Legend
@@ -38,48 +32,37 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * 主 App 的“数据”Tab。
+ * P2 数据看板的独立入口。
  *
- * 与独立看板 BoardMainActivity 复用 BoardViewModel / BoardRepository：
- * 统计卡片、近 7 天柱状图、记忆等级饼图和 CSV 导出。
+ * 它在 :data_board_module 中声明为 LAUNCHER Activity，点击桌面“数据看板”即可单独打开。
+ * 该模块被主 App 依赖，最终运行在同一个 APK / 同一进程，因此可以直接复用主 App 的 Room。
  */
-class HomeStatFragment : Fragment() {
+class BoardLauncherActivity : AppCompatActivity() {
 
-    private var _binding: FragmentHomeStatBinding? = null
-    private val binding get() = _binding!!
+    private lateinit var binding: ActivityBoardMainBinding
 
     private val viewModel: BoardViewModel by viewModels {
-        BoardViewModel.factory(requireContext())
+        BoardViewModel.factory(applicationContext)
     }
 
-    override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?,
-    ): View {
-        _binding = FragmentHomeStatBinding.inflate(inflater, container, false)
-        return binding.root
-    }
-
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityBoardMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
 
         configureBarChart(binding.barChart)
         configurePieChart(binding.pieChart)
+
+        binding.btnRefresh.setOnClickListener { viewModel.refresh() }
         binding.btnExport.setOnClickListener { viewModel.exportCsv() }
 
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
                     viewModel.uiState.collect { state -> renderState(state) }
                 }
                 launch {
                     viewModel.exportEvents.collect { event -> handleExportEvent(event) }
-                }
-                launch {
-                    viewModel.events.collect { message ->
-                        ToastUtils.show(requireContext(), message)
-                    }
                 }
             }
         }
@@ -87,23 +70,25 @@ class HomeStatFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
+        // 从主 App 切回来时重新读取，保证看板数据是最新的
         viewModel.refresh()
     }
 
     private fun renderState(state: UiState<BoardUiState>) {
         val content = if (state is UiState.Success) state.data else viewModel.contentState.value
 
+        binding.btnRefresh.isEnabled = !content.isLoading
         binding.btnExport.isEnabled = !content.isExporting
         binding.btnExport.text = getString(
-            if (content.isExporting) R.string.stat_exporting else R.string.stat_export
+            if (content.isExporting) R.string.board_exporting else R.string.board_export
         )
 
         when (state) {
             UiState.Loading -> binding.stateLayout.setState(state)
             UiState.Empty -> binding.stateLayout.setState(
                 state = state,
-                emptyTitle = getString(R.string.stat_empty_title),
-                emptyMessage = getString(R.string.stat_empty_desc),
+                emptyTitle = getString(R.string.board_empty_title),
+                emptyMessage = getString(R.string.board_empty_desc),
             )
             is UiState.Error -> binding.stateLayout.setState(
                 state = state,
@@ -122,8 +107,9 @@ class HomeStatFragment : Fragment() {
         binding.tvWrongTotal.text = state.wrongTotal.toString()
         binding.tvAccuracy.text = state.accuracy?.let { accuracy ->
             "${(accuracy * 100).roundToInt()}%"
-        } ?: "—"
+        } ?: getString(R.string.board_no_accuracy)
 
+        renderLevels(state)
         renderCharts(state)
     }
 
@@ -141,18 +127,18 @@ class HomeStatFragment : Fragment() {
             axisLeft.apply {
                 axisMinimum = 0f
                 granularity = 1f
-                textColor = ContextCompat.getColor(context, R.color.text_secondary)
-                gridColor = ContextCompat.getColor(context, R.color.divider)
-                axisLineColor = ContextCompat.getColor(context, R.color.divider)
+                textColor = ContextCompat.getColor(context, R.color.board_text_secondary)
+                gridColor = ContextCompat.getColor(context, R.color.board_divider)
+                axisLineColor = ContextCompat.getColor(context, R.color.board_divider)
             }
             xAxis.apply {
                 position = XAxis.XAxisPosition.BOTTOM
                 setDrawGridLines(false)
                 granularity = 1f
-                textColor = ContextCompat.getColor(context, R.color.text_secondary)
+                textColor = ContextCompat.getColor(context, R.color.board_text_secondary)
                 textSize = 9f
                 labelRotationAngle = -35f
-                axisLineColor = ContextCompat.getColor(context, R.color.divider)
+                axisLineColor = ContextCompat.getColor(context, R.color.board_divider)
                 setAvoidFirstLastClipping(true)
             }
             setExtraOffsets(4f, 12f, 4f, 20f)
@@ -169,14 +155,14 @@ class HomeStatFragment : Fragment() {
             setHoleColor(Color.TRANSPARENT)
             setCenterText("记忆等级")
             setCenterTextSize(12f)
-            setCenterTextColor(ContextCompat.getColor(context, R.color.text_primary))
-            setEntryLabelColor(ContextCompat.getColor(context, R.color.text_primary))
+            setCenterTextColor(ContextCompat.getColor(context, R.color.board_text))
+            setEntryLabelColor(ContextCompat.getColor(context, R.color.board_text))
             setEntryLabelTextSize(10f)
             setExtraOffsets(8f, 8f, 8f, 8f)
 
             legend.apply {
                 isEnabled = true
-                textColor = ContextCompat.getColor(context, R.color.text_secondary)
+                textColor = ContextCompat.getColor(context, R.color.board_text_secondary)
                 textSize = 10f
                 form = Legend.LegendForm.CIRCLE
                 orientation = Legend.LegendOrientation.HORIZONTAL
@@ -197,15 +183,19 @@ class HomeStatFragment : Fragment() {
         if (hasBarData) {
             val barDataSet = BarDataSet(state.barEntries, "复习次数").apply {
                 colors = chartColors()
-                valueTextColor = ContextCompat.getColor(requireContext(), R.color.text_primary)
+                valueTextColor = ContextCompat.getColor(this@BoardLauncherActivity, R.color.board_text)
                 valueTextSize = 10f
                 valueFormatter = object : ValueFormatter() {
-                    override fun getFormattedValue(value: Float): String = value.toInt().toString()
+                    override fun getFormattedValue(value: Float): String {
+                        return value.toInt().toString()
+                    }
                 }
             }
             binding.barChart.xAxis.valueFormatter = IndexAxisValueFormatter(state.barLabels)
             binding.barChart.xAxis.labelCount = state.barLabels.size
-            binding.barChart.data = BarData(barDataSet).apply { barWidth = 0.55f }
+            binding.barChart.data = BarData(barDataSet).apply {
+                barWidth = 0.55f
+            }
             binding.barChart.setFitBars(true)
             binding.barChart.invalidate()
             binding.barChart.animateY(450)
@@ -232,57 +222,76 @@ class HomeStatFragment : Fragment() {
         }
     }
 
-    /** 蓝色主色 + 橙色强调，不使用绿色。 */
+    /** 蓝色 + 橙色交替配色，不使用绿色。 */
     private fun chartColors(): List<Int> {
         return listOf(
-            Color.parseColor("#1F5FBF"),
-            Color.parseColor("#F28A2E"),
-            Color.parseColor("#4A7FD1"),
-            Color.parseColor("#F5A95E"),
-            Color.parseColor("#174A99"),
-            Color.parseColor("#C96B16"),
-        )
+            R.color.board_blue,
+            R.color.board_orange,
+            R.color.board_blue_light,
+            R.color.board_orange_light,
+            R.color.board_blue_dark,
+            R.color.board_orange_dark,
+            R.color.board_blue,
+            R.color.board_orange,
+            R.color.board_blue_light,
+        ).map { ContextCompat.getColor(this, it) }
     }
 
     private fun handleExportEvent(event: CsvExportEvent) {
         when (event) {
             is CsvExportEvent.Success -> {
                 val message = getString(
-                    R.string.stat_export_success,
+                    R.string.board_export_success,
                     event.recordCount,
                     event.location,
                 )
-                ToastUtils.show(requireContext(), message)
+                ToastUtils.show(this, message)
                 Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG)
-                    .setAction(R.string.stat_export_view) { openCsv(event.uri) }
+                    .setAction(R.string.board_export_view) {
+                        openCsv(event.uri)
+                    }
                     .show()
             }
 
             is CsvExportEvent.Failure -> {
                 ToastUtils.show(
-                    requireContext(),
-                    getString(R.string.stat_export_failed, event.message),
+                    this,
+                    getString(R.string.board_export_failed, event.message),
                 )
             }
         }
     }
 
+    /** 用系统 ACTION_VIEW 打开 CSV；没有可用阅读器时给出提示。 */
     private fun openCsv(uri: Uri) {
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "text/csv")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         try {
-            startActivity(Intent.createChooser(intent, getString(R.string.stat_export_chooser)))
+            startActivity(Intent.createChooser(intent, getString(R.string.board_export_chooser)))
         } catch (e: ActivityNotFoundException) {
-            ToastUtils.show(requireContext(), R.string.stat_export_no_viewer)
+            ToastUtils.show(this, R.string.board_export_no_viewer)
         } catch (e: Exception) {
-            ToastUtils.show(requireContext(), R.string.stat_export_no_viewer)
+            ToastUtils.show(this, R.string.board_export_no_viewer)
         }
     }
 
-    override fun onDestroyView() {
-        _binding = null
-        super.onDestroyView()
+    private fun renderLevels(state: BoardUiState) {
+        binding.levelContainer.removeAllViews()
+        val total = state.totalWords.coerceAtLeast(1)
+
+        for (level in 0..8) {
+            val row = ItemBoardLevelBinding.inflate(
+                layoutInflater,
+                binding.levelContainer,
+                false,
+            )
+            val count = state.levelCounts[level] ?: 0
+            row.tvLevelName.text = getString(R.string.board_level_format, level)
+            row.tvLevelCount.text = getString(R.string.board_level_count, count)
+            row.progressLevel.progress = (count * 100 / total).coerceIn(0, 100)
+            binding.levelContainer.addView(row.root)
+        }
     }
 }

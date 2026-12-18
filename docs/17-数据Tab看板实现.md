@@ -1,5 +1,7 @@
 # 主 App“数据”Tab 看板实现
 
+> **模块抽取更新：** 本文描述的 `HomeStatFragment` 已删除，主 App 底部“数据”现在直接启动 `data_board_module` 的 `BoardLauncherActivity`；看板 UI 只保留一份。接口注入与模块拆分见 [20-看板模块抽取与core接口.md](20-看板模块抽取与core接口.md)。本文保留实现过程记录。
+
 ## 1. 功能入口
 
 `MainActivity` 底部导航“数据” → `HomeStatFragment`。

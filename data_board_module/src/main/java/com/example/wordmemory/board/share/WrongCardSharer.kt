@@ -1,11 +1,11 @@
-package com.example.wordmemory.ui.wrongbook
+package com.example.wordmemory.board.share
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
-import com.example.wordmemory.R
+import com.example.wordmemory.board.R
 import com.example.wordmemory.data.local.model.WrongWordItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -50,7 +50,7 @@ object WrongCardSharer {
                 }
                 val chooser = Intent.createChooser(
                     sendIntent,
-                    context.getString(R.string.wrong_share_chooser),
+                    context.getString(R.string.board_share_chooser),
                 )
                 // Fragment 传入 Activity Context 时可直接启动；否则补 NEW_TASK
                 if (context !is Activity) {

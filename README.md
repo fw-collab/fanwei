@@ -7,9 +7,9 @@
 
 **一句话定位：** 一套以“背—练—测—复盘”闭环为核心的 Kotlin 原生单词记忆 App，并用一个可独立启动的数据看板把学习过程可视化。
 
-- **主 App（B4 单词记忆，`:app`）**：负责词库、学习计划、卡片学习、间隔复习、测验、学习记录与设置，是学习数据的唯一写入方。
-- **伴生端（P2 数据看板，`:data_board_module` + `:board_app`）**：以独立 APK 启动，只读展示主 App 的学习概览、趋势、掌握度、词书进度和难词榜。
-- **数据边界**：主 App 的 Room 数据库是唯一数据源；伴生端不建库、不复制数据库文件，通过主 App 提供的只读 `ContentProvider` 读取数据。
+- **主 App（B4 单词记忆，`:app`）**：负责词库、学习计划、卡片学习、间隔复习、错题本、通知提醒与设置，是学习数据的唯一写入方。
+- **伴生端（P2 数据看板，`:data_board_module`）**：Android Library 伴生模块，提供独立 `BoardLauncherActivity`；同 APK / 同进程读取主 App 的 Room 数据，只读展示学习概览、趋势、掌握度和 CSV 导出。
+- **数据边界**：主 App 的 Room 数据库是唯一数据源；`core` 模块共享实体、DAO、`AppDatabase` 和 `BoardRepository` 只读接口；看板模块只依赖接口，不依赖 app，不另建库。
 
 当前 B4 主 App 已完成 Room 数据层、底部导航骨架和单词本 CRUD：单词列表、下拉刷新、新增/编辑/删除、加载态/空态。P2 伴生端和复习/测验功能按后续里程碑补齐。
 
@@ -27,19 +27,18 @@
 | B4-06 | 学习记录与统计 | 每日新学/复习数量、正确率、连续天数；按日查看历史记录 |
 | B4-07 | 设置与数据管理 | 每日目标、TTS 开关、主题模式、学习数据重置、关于页面 |
 
-> 当前已实现：Room 单词本列表、下拉刷新、新增/编辑/删除、加载态和空态；复习卡片翻转、记住/忘记分支和复习完成空态；错题本列表、详情、移出错题本和错题卡片分享；通知权限申请、每日 WorkManager 复习提醒和权限关闭降级提示；所有主页面及看板统一接入 StateLayout 四态。数据、设置两个 Tab 仍为页面空壳。
+> 当前已实现：Room 单词本列表、下拉刷新、新增/编辑/删除；复习卡片翻转、记住/忘记、自动下一张；错题本列表/详情与卡片分享；设置页 DataStore 提醒开关、每 2 小时 WorkManager、通知权限降级；底部“数据”打开 data_board_module 的看板；所有页面统一接入 StateLayout 四态。
 
 ### 2.2 伴生端：P2 数据看板
 
 | 编号 | 功能 | 说明 |
 |---|---|---|
-| P2-01 | 独立启动 | `:board_app` 拥有独立 `applicationId` 和 Launcher，可从桌面直接打开，不依赖主 App 界面 |
-| P2-02 | 今日概览 | 总词数、已学、已掌握、今日到期、连续学习天数 |
-| P2-03 | 学习趋势 | 近 7/30 天新学与复习数量折线图，辅助观察学习节奏 |
-| P2-04 | 掌握度分布 | 未学/学习中/已掌握三档占比图 |
-| P2-05 | 词书进度 | 各词书的总词数、已学数、掌握数与完成进度 |
-| P2-06 | 难词 Top 10 | 按错误次数排序，展示单词、词书、错误次数、最近错误时间 |
-| P2-07 | 只读、刷新与空态 | 仅查询不写入；下拉刷新；主 App 未安装/无数据/无权限时展示明确空态 |
+| P2-01 | 独立启动 | `:data_board_module` 的 `BoardLauncherActivity` 声明 Launcher，可独立打开看板 |
+| P2-02 | 今日概览 | 总词数、今日复习数、正确率、错题总数 |
+| P2-03 | 学习趋势 | 近 7 天每日复习柱状图 |
+| P2-04 | 掌握度分布 | 记忆等级六档饼图 |
+| P2-05 | 只读、刷新、导出与空态 | 只读接口 + 加载/空/错误重试；CSV 导出到下载目录 |
+| P2-06 | 错题卡片 | Canvas 生成 PNG，FileProvider + 系统分享 |
 
 ## 3. 技术栈
 
@@ -52,12 +51,12 @@
 | 本地存储 | Room 2.8.5 + KSP；旧 StudyActivity 的 SharedPreferences 仅作为未使用原型保留 |
 | 异步 | Repository 使用 `suspend` + `Dispatchers.IO`，DAO 列表使用 `Flow` |
 | 算法 | 简化艾宾浩斯：5min–30d 共 9 级，答对升级、答错重置 |
-| 后台任务 | WorkManager 2.10.0，每日 20:00 查询待复习单词 |
+| 后台任务 | WorkManager 2.10.0，设置页开关控制每 2 小时检查待复习单词 |
 | 系统通知 | NotificationChannel + Android 13+ POST_NOTIFICATIONS 动态权限 |
 | 文件导出 | MediaStore.Downloads（Android 10+），CSV 复习记录导出 |
-| 图片分享 | Canvas Bitmap 生成错题卡片 + FileProvider + 系统分享 |
-| 图表 | MPAndroidChart 3.1.0（折线图/饼图/柱状图） |
-| 系统能力 | TextToSpeech、ContentProvider / ContentResolver、自定义 View、属性动画 |
+| 图片分享 | Canvas Bitmap 生成错题卡片 + FileProvider + 系统分享（位于看板模块） |
+| 图表 | MPAndroidChart 3.1.0（柱状图/饼图） |
+| 系统能力 | TextToSpeech、FileProvider、自定义 View、属性动画 |
 | 测试 | JUnit4、AndroidX Test、Espresso、Room 内存数据库 |
 | 版本控制 | Git + 根目录 `.gitignore` |
 | 明确不用 | Flutter、React Native、uni-app、Compose Multiplatform、WebView 套壳 |
@@ -70,46 +69,52 @@
 
 | 模块 | 类型 | 职责 | 启动方式 |
 |---|---|---|---|
-| `:app` | `com.android.application` | B4 全部业务；依赖 `:core_data` 和 `:data_board_module` | 主 Launcher |
-| `:core_data` | `com.android.library` | Room 实体、DAO、`AppDatabase`，主 App 与看板共用 | 不单独启动 |
+| `:app` | `com.android.application` | B4 全部业务；依赖 `:core`、`:core_ui`、`:data_board_module` | 主 Launcher；底部“数据”打开看板 |
+| `:core` | `com.android.library` | Room 实体、DAO、`AppDatabase`、`BoardRepository` 只读接口与 Locator | 不单独启动 |
 | `:core_ui` | `com.android.library` | StateLayout、ToastUtils、统一字体/间距/状态样式 | 不单独启动 |
-| `:data_board_module` | `com.android.library` | `BoardMainActivity`、看板 UI、`BoardViewModel`、`BoardRepository` | **第二个 Launcher 入口** |
+| `:data_board_module` | `com.android.library` | `BoardLauncherActivity`、看板 UI、`BoardViewModel`、图表、CSV、错题卡片 | **第二个 Launcher 入口** |
 
-> **关键说明：** `:data_board_module` 是独立 Gradle Module，但以 Android Library 形式被主 App 依赖并合入同一个 APK。`BoardMainActivity` 在合并后的 Manifest 中声明了 `MAIN` / `LAUNCHER`，因此桌面会显示“数据看板”入口，可以单独点击启动。两个 Activity 同 APK、同 UID、同进程，直接共享 `word_memory.db`。
+> **关键说明：** `:data_board_module` 是 Android Library，以伴生模块形式合入同一个 APK。`BoardLauncherActivity` 在合并 Manifest 中声明 `MAIN` / `LAUNCHER`，桌面可单独打开看板；主 App 底部“数据”也启动同一个 Activity，不重复实现看板 UI。看板模块只依赖 `:core` 接口，不依赖 `:app`。
 
 ### 4.2 数据流
 
 ```text
 :app APK（com.example.wordmemory，同一进程）
-  ├─ MainActivity             B4 单词记忆
-  └─ BoardMainActivity        P2 数据看板（独立 Launcher）
-          │
-          ▼
-     BoardViewModel → BoardRepository
-          │
-          ▼
-     :core_data AppDatabase（Room，word_memory.db）
-          ▲
-          │
-     B4 Repository / DAO
+  ├─ MainActivity                 B4 单词记忆
+  ├─ BoardLauncherActivity        P2 数据看板（独立 Launcher）
+  │       │
+  │       ▼
+  │   BoardViewModel → core.BoardRepository（只读接口）
+  │       ▲
+  │       │ Application 注入
+  │   BoardRepositoryLocator
+  │       ▲
+  └─ WordMemoryApplication → AppBoardRepository（app 实现）
+              │
+              ▼
+       :core AppDatabase（Room，word_memory.db）
+              ▲
+              │
+       B4 Repository / DAO
 ```
 
 ### 4.3 数据库访问方式
 
-1. Room 仍是唯一数据源，数据库名 `word_memory.db`，由 `:core_data` 统一提供。
-2. 主 App 和看板都依赖 `:core_data`，使用同一个 `AppDatabase` 类和同一个数据库文件。
-3. 看板与主 App 同进程，直接调用 DAO 做只读统计，不复制数据库、不通过 ContentProvider。
-4. 这样“独立 Module + 独立 Launcher”和“同进程共享数据库”可以同时成立。
-5. 如果未来要求看板作为完全独立的 APK 安装，则需要改为 ContentProvider 或 sharedUserId 方案，并处理跨进程/跨 UID 的权限问题；当前里程碑按同进程实现。
+1. Room 仍是唯一数据源，数据库名 `word_memory.db`，由 `:core` 统一提供。
+2. 主 App 和看板模块都依赖 `:core`，使用同一个 `AppDatabase` 类和同一个数据库文件。
+3. `BoardRepository` 接口定义在 `:core`，主 App 的 `AppBoardRepository` 实现只读查询，并在 `WordMemoryApplication` 通过 `BoardRepositoryLocator` 注入。
+4. 看板模块只消费接口，不直接访问 `AppDatabase`，因此不会反向依赖 app。
+5. 看板与主 App 同 APK、同进程；桌面独立入口和底部“数据”入口共用 `BoardLauncherActivity`。
+6. 如果未来要求看板作为独立 APK 安装，需要另行设计跨进程数据共享方案；当前按同 APK 伴生模块实现。
 
 ## 5. 仓库结构
 
 ```text
 danci/
-├─ app/                     # B4 主 App（含 P2 独立 Launcher 入口）
-├─ core_data/               # Room 实体、DAO、AppDatabase（共享数据层）
+├─ app/                     # B4 主 App（底部“数据”跳转看板模块）
+├─ core/                    # Room 实体、DAO、AppDatabase、BoardRepository 接口
 ├─ core_ui/                 # StateLayout、ToastUtils、统一 UI 规范
-├─ data_board_module/       # P2 Android Library：BoardMainActivity + 看板 UI
+├─ data_board_module/       # P2 Android Library：BoardLauncherActivity + 看板 UI + 卡片分享
 ├─ docs/
 │  ├─ 01-选题报审.md
 │  ├─ 02-AndroidStudio项目初始化.md
@@ -129,8 +134,9 @@ danci/
 │  ├─ 16-复习队列修复说明.md
 │  ├─ 17-数据Tab看板实现.md
 │  ├─ 18-设置提醒开关与DataStore.md
-│  └─ 19-全局UiState与StateLayout.md
-├─ core_data/schemas/       # Room 导出的数据库 schema
+│  ├─ 19-全局UiState与StateLayout.md
+│  └─ 20-看板模块抽取与core接口.md
+├─ core/schemas/            # Room 导出的数据库 schema
 ├─ gradle/wrapper/          # Gradle Wrapper
 ├─ gradlew
 ├─ gradlew.bat
@@ -155,7 +161,7 @@ danci/
 桌面会出现第二个入口“数据看板”，直接点击即可；也可以在 Android Studio 中运行 `app` 后通过以下命令启动：
 
 ```bash
-adb shell am start -n com.example.wordmemory/com.example.wordmemory.board.BoardMainActivity
+adb shell am start -n com.example.wordmemory/com.example.wordmemory.board.BoardLauncherActivity
 ```
 
 ## 6. 里程碑
@@ -170,16 +176,17 @@ adb shell am start -n com.example.wordmemory/com.example.wordmemory.board.BoardM
 | M6 | 复习卡片翻转、记住/忘记分支、事务更新 Word + ReviewRecord、答错写入 WrongRecord、复习完成空态 | 复习主流程联调完成 |
 | M7 | 错题本列表（按单词聚合错误次数/最近时间）、错题详情、移出错题本、列表→详情导航 | 错题展示管理完成 |
 | M7.5 | Android 13+ 通知权限、每日 WorkManager 提醒、NotificationChannel、权限关闭降级提示 | 后台提醒与降级方案完成 |
-| M8 | P2 `data_board_module`、独立 Launcher、共享 `core_data` Room、MPAndroidChart 柱状图/饼图、CSV 导出 | 看板骨架、图表与文件导出完成 |
+| M8 | P2 `data_board_module`、独立 Launcher、共享 `core` Room、MPAndroidChart 柱状图/饼图、CSV 导出 | 看板骨架、图表与文件导出完成 |
 | 自选 | 错题卡片 Bitmap 生成、FileProvider、系统分享 | 错题图片卡片分享完成 |
 | 全局 | StateLayout 四态、统一 Toast/字体/间距、错误重试、ViewModel 生命周期 | 全局状态 UI 统一完成 |
 | M9 | 课程开发文档、10 页答辩 PPT 文案、3 分钟录屏脚本、验收问答卷 | 答辩材料完成 |
 | 最终 | 代码审查、注释补全、WorkManager/IO/横竖屏隐患修复、打包与交付自查 | 最终交付材料完成 |
 | 词库 | assets CET-4 160 词、WordSeedImporter、首次启动导入、DataStore/SP 防重 | 内置词库完成 |
 | 修复 | 种子词同步 ReviewRecord、ReviewDao INNER JOIN 队列、立即可复习 | 复习主流程修复完成 |
-| 数据Tab | HomeStatFragment 统计卡片/柱状图/饼图/CSV，复用 BoardViewModel | 数据页看板完成 |
+| 数据Tab | 底部“数据”启动 BoardLauncherActivity，看板 UI 统一由 data_board_module 提供 | 数据入口迁移完成 |
 | 设置 | DataStore 提醒开关、每 2 小时 WorkManager、通知权限降级 | 设置页提醒完成 |
 | 状态封装 | UiState 四态 + StateLayout.setState()，单词本/复习/错题本/看板接入 | 列表页状态统一 |
+| 模块抽取 | `core_data` 更名 `core`、BoardRepository 接口/Locator、AppBoardRepository、BoardLauncherActivity、卡片分享迁入看板模块 | 独立伴生模块完成 |
 
 ## 7. 文档索引
 
@@ -202,3 +209,4 @@ adb shell am start -n com.example.wordmemory/com.example.wordmemory.board.BoardM
 - [数据 Tab 看板实现](docs/17-数据Tab看板实现.md)
 - [设置页提醒开关与 DataStore](docs/18-设置提醒开关与DataStore.md)
 - [全局 UiState 与 StateLayout](docs/19-全局UiState与StateLayout.md)
+- [看板模块抽取与 core 接口](docs/20-看板模块抽取与core接口.md)
