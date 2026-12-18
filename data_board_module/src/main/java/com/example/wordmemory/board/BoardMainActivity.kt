@@ -15,6 +15,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.example.wordmemory.board.databinding.ActivityBoardMainBinding
 import com.example.wordmemory.board.databinding.ItemBoardLevelBinding
 import com.example.wordmemory.core.ui.ToastUtils
+import com.example.wordmemory.core.ui.UiState
 import com.github.mikephil.charting.charts.BarChart
 import com.github.mikephil.charting.charts.PieChart
 import com.github.mikephil.charting.components.Legend
@@ -58,7 +59,7 @@ class BoardMainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
-                    viewModel.uiState.collect { state -> render(state) }
+                    viewModel.uiState.collect { state -> renderState(state) }
                 }
                 launch {
                     viewModel.exportEvents.collect { event -> handleExportEvent(event) }
@@ -73,38 +74,34 @@ class BoardMainActivity : AppCompatActivity() {
         viewModel.refresh()
     }
 
-    private fun render(state: BoardUiState) {
-        when {
-            state.isLoading -> {
-                binding.stateLayout.showLoading()
-            }
+    private fun renderState(state: UiState<BoardUiState>) {
+        val content = if (state is UiState.Success) state.data else viewModel.contentState.value
 
-            state.errorMessage != null -> {
-                binding.stateLayout.showError(state.errorMessage) {
-                    viewModel.refresh()
-                }
-            }
-
-            state.isEmpty -> {
-                binding.stateLayout.showEmpty(
-                    title = getString(R.string.board_empty_title),
-                    message = getString(R.string.board_empty_desc),
-                )
-            }
-
-            else -> {
-                binding.stateLayout.showContent()
-            }
-        }
-
-        binding.btnRefresh.isEnabled = !state.isLoading
-        binding.btnExport.isEnabled = !state.isExporting
+        binding.btnRefresh.isEnabled = !content.isLoading
+        binding.btnExport.isEnabled = !content.isExporting
         binding.btnExport.text = getString(
-            if (state.isExporting) R.string.board_exporting else R.string.board_export
+            if (content.isExporting) R.string.board_exporting else R.string.board_export
         )
 
-        if (state.isLoading || state.errorMessage != null || state.isEmpty) return
+        when (state) {
+            UiState.Loading -> binding.stateLayout.setState(state)
+            UiState.Empty -> binding.stateLayout.setState(
+                state = state,
+                emptyTitle = getString(R.string.board_empty_title),
+                emptyMessage = getString(R.string.board_empty_desc),
+            )
+            is UiState.Error -> binding.stateLayout.setState(
+                state = state,
+                onRetry = { viewModel.refresh() },
+            )
+            is UiState.Success -> {
+                binding.stateLayout.setState(state)
+                renderContent(state.data)
+            }
+        }
+    }
 
+    private fun renderContent(state: BoardUiState) {
         binding.tvTotalWords.text = state.totalWords.toString()
         binding.tvTodayReviews.text = state.todayReviews.toString()
         binding.tvWrongTotal.text = state.wrongTotal.toString()

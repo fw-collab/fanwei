@@ -12,6 +12,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.wordmemory.R
 import com.example.wordmemory.core.ui.ToastUtils
+import com.example.wordmemory.core.ui.UiState
 import com.example.wordmemory.databinding.FragmentReviewBinding
 import kotlinx.coroutines.launch
 
@@ -59,7 +60,7 @@ class ReviewFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
-                    viewModel.uiState.collect { state -> render(state) }
+                    viewModel.uiState.collect { state -> renderState(state) }
                 }
                 launch {
                     viewModel.events.collect { message ->
@@ -76,36 +77,32 @@ class ReviewFragment : Fragment() {
         viewModel.refreshQueue()
     }
 
-    private fun render(state: ReviewUiState) {
+    private fun renderState(state: UiState<ReviewUiState>) {
+        val content = if (state is UiState.Success) state.data else viewModel.contentState.value
+        renderContent(content)
+
+        when (state) {
+            UiState.Loading -> binding.stateLayout.setState(state)
+            UiState.Empty -> binding.stateLayout.setState(
+                state = state,
+                emptyTitle = getString(R.string.review_complete_title),
+                emptyMessage = getString(R.string.review_complete_desc),
+            )
+            is UiState.Error -> binding.stateLayout.setState(
+                state = state,
+                onRetry = { viewModel.refreshQueue() },
+            )
+            is UiState.Success -> binding.stateLayout.setState(state)
+        }
+    }
+
+    private fun renderContent(state: ReviewUiState) {
         val word = state.queue.firstOrNull()
         isSubmitting = state.isSubmitting
 
         binding.tvRemaining.text = getString(R.string.review_remaining, state.queue.size)
         binding.btnRemember.isEnabled = word != null && !state.isSubmitting && state.errorMessage == null
         binding.btnForget.isEnabled = word != null && !state.isSubmitting && state.errorMessage == null
-
-        when {
-            state.errorMessage != null -> {
-                binding.stateLayout.showError(state.errorMessage) {
-                    viewModel.refreshQueue()
-                }
-            }
-
-            state.isLoading && word == null -> {
-                binding.stateLayout.showLoading()
-            }
-
-            word == null -> {
-                binding.stateLayout.showEmpty(
-                    title = getString(R.string.review_complete_title),
-                    message = getString(R.string.review_complete_desc),
-                )
-            }
-
-            else -> {
-                binding.stateLayout.showContent()
-            }
-        }
 
         if (word == null) {
             currentWordId = null

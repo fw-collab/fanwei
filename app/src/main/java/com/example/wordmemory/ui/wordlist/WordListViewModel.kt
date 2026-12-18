@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteConstraintException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.wordmemory.core.ui.UiState
 import com.example.wordmemory.data.local.AppDatabase
 import com.example.wordmemory.data.local.entity.Word
 import com.example.wordmemory.data.repository.WordRepository
@@ -14,12 +15,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -37,7 +41,23 @@ class WordListViewModel(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WordListUiState())
-    val uiState: StateFlow<WordListUiState> = _uiState.asStateFlow()
+
+    /** 页面细节状态：单词列表、下拉刷新、导入中等。 */
+    val contentState: StateFlow<WordListUiState> = _uiState.asStateFlow()
+
+    /** 通用四态：Loading / Empty / Success / Error，供 StateLayout.setState() 使用。 */
+    val uiState: StateFlow<UiState<WordListUiState>> = contentState
+        .map { state ->
+            val errorMessage = state.errorMessage
+            when {
+                state.isSeeding -> UiState.Loading
+                state.isLoading && state.words.isEmpty() -> UiState.Loading
+                errorMessage != null -> UiState.Error(errorMessage)
+                state.words.isEmpty() -> UiState.Empty
+                else -> UiState.Success(state)
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
     /** 一次性提示：新增成功、删除成功、重复单词、数据库异常等。 */
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 1)

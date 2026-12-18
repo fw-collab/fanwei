@@ -128,7 +128,8 @@ danci/
 │  ├─ 15-内置CET4词库导入.md
 │  ├─ 16-复习队列修复说明.md
 │  ├─ 17-数据Tab看板实现.md
-│  └─ 18-设置提醒开关与DataStore.md
+│  ├─ 18-设置提醒开关与DataStore.md
+│  └─ 19-全局UiState与StateLayout.md
 ├─ core_data/schemas/       # Room 导出的数据库 schema
 ├─ gradle/wrapper/          # Gradle Wrapper
 ├─ gradlew
@@ -178,6 +179,7 @@ adb shell am start -n com.example.wordmemory/com.example.wordmemory.board.BoardM
 | 修复 | 种子词同步 ReviewRecord、ReviewDao INNER JOIN 队列、立即可复习 | 复习主流程修复完成 |
 | 数据Tab | HomeStatFragment 统计卡片/柱状图/饼图/CSV，复用 BoardViewModel | 数据页看板完成 |
 | 设置 | DataStore 提醒开关、每 2 小时 WorkManager、通知权限降级 | 设置页提醒完成 |
+| 状态封装 | UiState 四态 + StateLayout.setState()，单词本/复习/错题本/看板接入 | 列表页状态统一 |
 
 ## 7. 文档索引
 
@@ -199,3 +201,4 @@ adb shell am start -n com.example.wordmemory/com.example.wordmemory.board.BoardM
 - [复习队列修复说明](docs/16-复习队列修复说明.md)
 - [数据 Tab 看板实现](docs/17-数据Tab看板实现.md)
 - [设置页提醒开关与 DataStore](docs/18-设置提醒开关与DataStore.md)
+- [全局 UiState 与 StateLayout](docs/19-全局UiState与StateLayout.md)

@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.wordmemory.board.data.BoardRepository
 import com.example.wordmemory.board.export.CsvExporter
+import com.example.wordmemory.core.ui.UiState
 import com.example.wordmemory.data.local.AppDatabase
 import com.example.wordmemory.data.local.entity.ReviewRecord
 import com.github.mikephil.charting.data.BarEntry
@@ -14,9 +15,12 @@ import com.github.mikephil.charting.data.PieEntry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -62,7 +66,22 @@ class BoardViewModel(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BoardUiState())
-    val uiState: StateFlow<BoardUiState> = _uiState.asStateFlow()
+
+    /** 页面细节状态：统计数字、柱状图和饼图数据。 */
+    val contentState: StateFlow<BoardUiState> = _uiState.asStateFlow()
+
+    /** 通用四态：看板读取失败显示错误态，无单词显示空态。 */
+    val uiState: StateFlow<UiState<BoardUiState>> = contentState
+        .map { state ->
+            val errorMessage = state.errorMessage
+            when {
+                errorMessage != null -> UiState.Error(errorMessage)
+                state.isLoading -> UiState.Loading
+                state.isEmpty -> UiState.Empty
+                else -> UiState.Success(state)
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
     private val _exportEvents = MutableSharedFlow<CsvExportEvent>(extraBufferCapacity = 1)
     val exportEvents: SharedFlow<CsvExportEvent> = _exportEvents.asSharedFlow()

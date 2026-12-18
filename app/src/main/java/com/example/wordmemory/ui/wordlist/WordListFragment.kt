@@ -23,6 +23,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.wordmemory.R
 import com.example.wordmemory.core.ui.ToastUtils
+import com.example.wordmemory.core.ui.UiState
 import com.example.wordmemory.data.local.entity.Word
 import com.example.wordmemory.databinding.DialogWordEditBinding
 import com.example.wordmemory.databinding.FragmentWordListBinding
@@ -99,7 +100,7 @@ class WordListFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
-                    viewModel.uiState.collect { state -> render(state) }
+                    viewModel.uiState.collect { state -> renderState(state) }
                 }
                 launch {
                     viewModel.events.collect { message ->
@@ -121,39 +122,31 @@ class WordListFragment : Fragment() {
         reminderViewModel.refresh()
     }
 
-    private fun render(state: WordListUiState) {
+    private fun renderState(state: UiState<WordListUiState>) {
+        // 导入种子词库时保留专门的加载文案
+        if (state is UiState.Loading && viewModel.contentState.value.isSeeding) {
+            binding.stateLayout.showLoading("正在导入 CET-4 词库…")
+            return
+        }
+
+        binding.stateLayout.setState(
+            state = state,
+            emptyTitle = getString(R.string.word_list_empty_title),
+            emptyMessage = getString(R.string.word_list_empty_desc),
+            emptyActionText = getString(R.string.word_add_first),
+            onEmptyAction = { showWordDialog(null) },
+            onRetry = { viewModel.retry() },
+        )
+
+        if (state is UiState.Success) {
+            renderContent(state.data)
+        }
+    }
+
+    private fun renderContent(state: WordListUiState) {
         adapter.submitList(state.words)
         binding.tvCount.text = getString(R.string.word_list_count, state.words.size)
         binding.swipeRefresh.isRefreshing = state.isRefreshing
-
-        when {
-            state.isSeeding -> {
-                binding.stateLayout.showLoading("正在导入 CET-4 词库…")
-            }
-
-            state.errorMessage != null -> {
-                binding.stateLayout.showError(state.errorMessage) {
-                    viewModel.retry()
-                }
-            }
-
-            state.isLoading && state.words.isEmpty() -> {
-                binding.stateLayout.showLoading()
-            }
-
-            state.words.isEmpty() -> {
-                binding.stateLayout.showEmpty(
-                    title = getString(R.string.word_list_empty_title),
-                    message = getString(R.string.word_list_empty_desc),
-                    actionText = getString(R.string.word_add_first),
-                    onAction = { showWordDialog(null) },
-                )
-            }
-
-            else -> {
-                binding.stateLayout.showContent()
-            }
-        }
     }
 
     /**

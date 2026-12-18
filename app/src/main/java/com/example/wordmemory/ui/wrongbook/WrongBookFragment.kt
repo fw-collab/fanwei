@@ -14,6 +14,7 @@ import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.wordmemory.R
 import com.example.wordmemory.core.ui.ToastUtils
+import com.example.wordmemory.core.ui.UiState
 import com.example.wordmemory.databinding.FragmentWrongBookBinding
 import kotlinx.coroutines.launch
 
@@ -57,7 +58,7 @@ class WrongBookFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
-                    viewModel.uiState.collect { state -> render(state) }
+                    viewModel.uiState.collect { state -> renderState(state) }
                 }
                 launch {
                     viewModel.events.collect { message ->
@@ -68,32 +69,22 @@ class WrongBookFragment : Fragment() {
         }
     }
 
-    private fun render(state: WrongBookUiState) {
+    private fun renderState(state: UiState<WrongBookUiState>) {
+        binding.stateLayout.setState(
+            state = state,
+            emptyTitle = getString(R.string.wrong_empty_title),
+            emptyMessage = getString(R.string.wrong_empty_desc),
+            onRetry = { viewModel.retry() },
+        )
+
+        if (state is UiState.Success) {
+            renderContent(state.data)
+        }
+    }
+
+    private fun renderContent(state: WrongBookUiState) {
         adapter.submitList(state.items)
         binding.tvCount.text = getString(R.string.wrong_book_count, state.items.size)
-
-        when {
-            state.errorMessage != null -> {
-                binding.stateLayout.showError(state.errorMessage) {
-                    viewModel.retry()
-                }
-            }
-
-            state.isLoading && state.items.isEmpty() -> {
-                binding.stateLayout.showLoading()
-            }
-
-            state.items.isEmpty() -> {
-                binding.stateLayout.showEmpty(
-                    title = getString(R.string.wrong_empty_title),
-                    message = getString(R.string.wrong_empty_desc),
-                )
-            }
-
-            else -> {
-                binding.stateLayout.showContent()
-            }
-        }
     }
 
     override fun onDestroyView() {

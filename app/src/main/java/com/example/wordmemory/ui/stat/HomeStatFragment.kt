@@ -20,6 +20,7 @@ import com.example.wordmemory.board.BoardUiState
 import com.example.wordmemory.board.BoardViewModel
 import com.example.wordmemory.board.CsvExportEvent
 import com.example.wordmemory.core.ui.ToastUtils
+import com.example.wordmemory.core.ui.UiState
 import com.example.wordmemory.databinding.FragmentHomeStatBinding
 import com.github.mikephil.charting.charts.BarChart
 import com.github.mikephil.charting.charts.PieChart
@@ -70,7 +71,7 @@ class HomeStatFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
-                    viewModel.uiState.collect { state -> render(state) }
+                    viewModel.uiState.collect { state -> renderState(state) }
                 }
                 launch {
                     viewModel.exportEvents.collect { event -> handleExportEvent(event) }
@@ -89,27 +90,33 @@ class HomeStatFragment : Fragment() {
         viewModel.refresh()
     }
 
-    private fun render(state: BoardUiState) {
-        val errorMessage = state.errorMessage
-        when {
-            state.isLoading -> binding.stateLayout.showLoading()
-            errorMessage != null -> binding.stateLayout.showError(errorMessage) {
-                viewModel.refresh()
-            }
-            state.isEmpty -> binding.stateLayout.showEmpty(
-                title = getString(R.string.stat_empty_title),
-                message = getString(R.string.stat_empty_desc),
-            )
-            else -> binding.stateLayout.showContent()
-        }
+    private fun renderState(state: UiState<BoardUiState>) {
+        val content = if (state is UiState.Success) state.data else viewModel.contentState.value
 
-        binding.btnExport.isEnabled = !state.isExporting
+        binding.btnExport.isEnabled = !content.isExporting
         binding.btnExport.text = getString(
-            if (state.isExporting) R.string.stat_exporting else R.string.stat_export
+            if (content.isExporting) R.string.stat_exporting else R.string.stat_export
         )
 
-        if (state.isLoading || state.errorMessage != null || state.isEmpty) return
+        when (state) {
+            UiState.Loading -> binding.stateLayout.setState(state)
+            UiState.Empty -> binding.stateLayout.setState(
+                state = state,
+                emptyTitle = getString(R.string.stat_empty_title),
+                emptyMessage = getString(R.string.stat_empty_desc),
+            )
+            is UiState.Error -> binding.stateLayout.setState(
+                state = state,
+                onRetry = { viewModel.refresh() },
+            )
+            is UiState.Success -> {
+                binding.stateLayout.setState(state)
+                renderContent(state.data)
+            }
+        }
+    }
 
+    private fun renderContent(state: BoardUiState) {
         binding.tvTotalWords.text = state.totalWords.toString()
         binding.tvTodayReviews.text = state.todayReviews.toString()
         binding.tvWrongTotal.text = state.wrongTotal.toString()

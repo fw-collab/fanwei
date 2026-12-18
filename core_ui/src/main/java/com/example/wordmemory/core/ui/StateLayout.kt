@@ -97,6 +97,33 @@ class StateLayout @JvmOverloads constructor(
         showOverlay()
     }
 
+    /**
+     * 根据通用 UiState 一键切换状态。
+     *
+     * Success(data) 时隐藏覆盖层，业务数据由页面自行渲染；
+     * Empty/Error 时可以传入本页自己的文案和重试回调。
+     */
+    fun setState(
+        state: UiState<*>,
+        emptyTitle: CharSequence? = null,
+        emptyMessage: CharSequence? = null,
+        emptyActionText: CharSequence? = null,
+        onEmptyAction: (() -> Unit)? = null,
+        onRetry: (() -> Unit)? = null,
+    ) {
+        when (state) {
+            UiState.Loading -> showLoading()
+            UiState.Empty -> showEmpty(
+                title = emptyTitle ?: context.getString(R.string.core_ui_empty_title),
+                message = emptyMessage ?: context.getString(R.string.core_ui_empty_message),
+                actionText = emptyActionText,
+                onAction = onEmptyAction,
+            )
+            is UiState.Error -> showError(state.message) { onRetry?.invoke() }
+            is UiState.Success<*> -> showContent()
+        }
+    }
+
     private fun showOverlay() {
         stateBinding.stateOverlay.isVisible = true
         stateBinding.stateOverlay.bringToFront()

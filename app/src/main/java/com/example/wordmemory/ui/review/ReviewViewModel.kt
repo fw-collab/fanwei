@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.wordmemory.core.ui.UiState
 import com.example.wordmemory.data.local.AppDatabase
 import com.example.wordmemory.data.local.entity.Word
 import com.example.wordmemory.data.repository.ReviewRepository
@@ -12,13 +13,16 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -38,7 +42,22 @@ class ReviewViewModel(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ReviewUiState())
-    val uiState: StateFlow<ReviewUiState> = _uiState.asStateFlow()
+
+    /** 页面细节状态：当前队列、提交中、本轮统计。 */
+    val contentState: StateFlow<ReviewUiState> = _uiState.asStateFlow()
+
+    /** 通用四态，StateLayout 根据它切换加载/空/成功/错误覆盖层。 */
+    val uiState: StateFlow<UiState<ReviewUiState>> = contentState
+        .map { state ->
+            val errorMessage = state.errorMessage
+            when {
+                errorMessage != null -> UiState.Error(errorMessage)
+                state.isLoading && state.queue.isEmpty() -> UiState.Loading
+                state.queue.isEmpty() -> UiState.Empty
+                else -> UiState.Success(state)
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val events: SharedFlow<String> = _events.asSharedFlow()
