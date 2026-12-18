@@ -18,9 +18,18 @@ import java.util.Locale
  */
 class WrongBookAdapter(
     private val onClick: (WrongWordItem) -> Unit,
+    private val onShare: (WrongWordItem) -> Unit,
 ) : ListAdapter<WrongWordItem, WrongBookAdapter.WrongViewHolder>(DiffCallback) {
 
     private val timeFormatter = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+    private var sharing = false
+
+    /** 生成卡片期间禁用列表内的分享按钮，避免重复点击。 */
+    fun setSharing(sharing: Boolean) {
+        if (this.sharing == sharing) return
+        this.sharing = sharing
+        notifyItemRangeChanged(0, itemCount)
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): WrongViewHolder {
         val binding = ItemWrongWordBinding.inflate(
@@ -52,6 +61,8 @@ class WrongBookAdapter(
                 timeFormatter.format(Date(item.lastWrongAt)),
             )
             binding.root.setOnClickListener { onClick(item) }
+            binding.btnShareCard.isEnabled = !sharing
+            binding.btnShareCard.setOnClickListener { onShare(item) }
         }
     }
 

@@ -77,6 +77,21 @@
             android:textColor="@color/text_secondary"
             android:textSize="11sp"
             tools:text="上次答错：2026-11-15 13:51" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnShareCard"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:layout_marginTop="10dp"
+            android:minWidth="0dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="@string/wrong_share"
+            android:textColor="@color/orange_primary"
+            android:textSize="11sp"
+            app:cornerRadius="12dp"
+            app:strokeColor="@color/orange_primary" />
     </LinearLayout>
 
 </com.google.android.material.card.MaterialCardView>

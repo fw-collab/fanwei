@@ -1,9 +1,6 @@
 package com.example.wordmemory.ui.wrongbook
 
-import android.content.ActivityNotFoundException
-import android.content.ClipData
 import android.content.DialogInterface
-import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -18,10 +15,7 @@ import com.example.wordmemory.R
 import com.example.wordmemory.core.ui.ToastUtils
 import com.example.wordmemory.databinding.FragmentWrongDetailBinding
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -138,27 +132,20 @@ class WrongDetailFragment : Fragment() {
         val item = viewModel.uiState.value.item ?: return
         if (isSharing) return
 
-        val appContext = requireContext().applicationContext
+        val activityContext = requireContext()
         isSharing = true
         binding.btnShare.isEnabled = false
         binding.btnShare.text = getString(R.string.wrong_sharing)
 
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val bitmap = withContext(Dispatchers.Default) {
-                    WrongCardGenerator.generate(item)
+                when (val result = WrongCardSharer.share(activityContext, item)) {
+                    WrongCardSharer.ShareResult.Success -> Unit
+                    WrongCardSharer.ShareResult.NoShareApp ->
+                        ToastUtils.show(activityContext, R.string.wrong_share_no_app)
+                    is WrongCardSharer.ShareResult.Failure ->
+                        ToastUtils.show(activityContext, R.string.wrong_share_failed)
                 }
-                val uri = withContext(Dispatchers.IO) {
-                    WrongCardGenerator.saveToCache(appContext, bitmap, item.wordId)
-                }
-                // 页面已经销毁时不再启动分享，避免使用失效的 Activity Context
-                if (isAdded && _binding != null) {
-                    shareUri(uri)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                ToastUtils.show(appContext, R.string.wrong_share_failed)
             } finally {
                 isSharing = false
                 if (_binding != null) {
@@ -166,24 +153,6 @@ class WrongDetailFragment : Fragment() {
                     binding.btnShare.text = getString(R.string.wrong_share)
                 }
             }
-        }
-    }
-
-    private fun shareUri(uri: android.net.Uri) {
-        val sendIntent = Intent(Intent.ACTION_SEND).apply {
-            type = "image/png"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            clipData = ClipData.newRawUri("wrong_card", uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        try {
-            startActivity(
-                Intent.createChooser(sendIntent, getString(R.string.wrong_share_chooser))
-            )
-        } catch (e: ActivityNotFoundException) {
-            ToastUtils.show(requireContext(), R.string.wrong_share_no_app)
-        } catch (e: Exception) {
-            ToastUtils.show(requireContext(), R.string.wrong_share_failed)
         }
     }
 

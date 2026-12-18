@@ -15,6 +15,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.wordmemory.R
 import com.example.wordmemory.core.ui.ToastUtils
 import com.example.wordmemory.core.ui.UiState
+import com.example.wordmemory.data.local.model.WrongWordItem
 import com.example.wordmemory.databinding.FragmentWrongBookBinding
 import kotlinx.coroutines.launch
 
@@ -33,6 +34,7 @@ class WrongBookFragment : Fragment() {
     }
 
     private lateinit var adapter: WrongBookAdapter
+    private var isSharing = false
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -46,12 +48,15 @@ class WrongBookFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        adapter = WrongBookAdapter { item ->
-            findNavController().navigate(
-                R.id.action_wrongBook_to_wrongDetail,
-                bundleOf("wordId" to item.wordId),
-            )
-        }
+        adapter = WrongBookAdapter(
+            onClick = { item ->
+                findNavController().navigate(
+                    R.id.action_wrongBook_to_wrongDetail,
+                    bundleOf("wordId" to item.wordId),
+                )
+            },
+            onShare = { item -> shareCard(item) },
+        )
         binding.wrongRecycler.layoutManager = LinearLayoutManager(requireContext())
         binding.wrongRecycler.adapter = adapter
 
@@ -85,6 +90,29 @@ class WrongBookFragment : Fragment() {
     private fun renderContent(state: WrongBookUiState) {
         adapter.submitList(state.items)
         binding.tvCount.text = getString(R.string.wrong_book_count, state.items.size)
+    }
+
+    /** 列表页直接生成并分享当前错题的图片。 */
+    private fun shareCard(item: WrongWordItem) {
+        if (isSharing) return
+        val activityContext = requireContext()
+        isSharing = true
+        adapter.setSharing(true)
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                when (val result = WrongCardSharer.share(activityContext, item)) {
+                    WrongCardSharer.ShareResult.Success -> Unit
+                    WrongCardSharer.ShareResult.NoShareApp ->
+                        ToastUtils.show(activityContext, R.string.wrong_share_no_app)
+                    is WrongCardSharer.ShareResult.Failure ->
+                        ToastUtils.show(activityContext, R.string.wrong_share_failed)
+                }
+            } finally {
+                isSharing = false
+                adapter.setSharing(false)
+            }
+        }
     }
 
     override fun onDestroyView() {
