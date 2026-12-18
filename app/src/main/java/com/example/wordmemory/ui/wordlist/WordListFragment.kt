@@ -93,8 +93,7 @@ class WordListFragment : Fragment() {
         binding.fabAdd.setOnClickListener { showWordDialog(null) }
         binding.btnNotificationSettings.setOnClickListener { openNotificationSettings() }
 
-        // 页面创建时确保每日提醒已调度；ViewModel + 唯一任务名双重防重复
-        reminderViewModel.ensureReminderScheduled()
+        // 提醒启停由设置页的 DataStore 状态控制；首页只负责展示权限降级提示
         askNotificationPermissionIfNeeded()
 
         viewLifecycleOwner.lifecycleScope.launch {

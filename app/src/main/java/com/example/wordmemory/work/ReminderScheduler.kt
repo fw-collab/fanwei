@@ -4,59 +4,59 @@ import android.content.Context
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
 /**
  * 复习提醒调度器。
  *
- * - 每天 20:00 执行一次；
- * - 使用唯一任务名 + ExistingPeriodicWorkPolicy.KEEP，避免重复入队；
- * - ViewModel 还会保存一个 scheduled 状态，避免页面重复调用。
+ * 开关由设置页的 DataStore 状态控制：
+ * - 打开：启动唯一周期任务，每 2 小时检查一次到期单词；
+ * - 关闭：取消同一个唯一任务。
+ *
+ * 使用唯一任务名 + ExistingPeriodicWorkPolicy.UPDATE，避免重复调度；
+ * 同时清理旧版本使用的 daily_review_reminder 任务，防止通知重复。
  */
 object ReminderScheduler {
 
-    const val WORK_NAME = "daily_review_reminder"
-    private const val REMINDER_HOUR = 20
+    const val WORK_NAME = "review_reminder_2h"
+    private const val LEGACY_WORK_NAME = "daily_review_reminder"
 
-    /** 确保每日提醒任务存在；重复调用不会产生多个任务。 */
+    /** 打开开关时调用：确保每 2 小时检查任务存在。 */
     @Synchronized
-    fun ensureScheduled(context: Context, now: Long = System.currentTimeMillis()): Boolean {
+    fun ensureScheduled(context: Context): Boolean {
         return try {
-            // 唯一任务名 + KEEP：如果任务已经存在，WorkManager 会保留旧任务，不重复入队。
-            // 这样 WordListFragment 反复创建、进程重启后再次调用，都不会产生多个 20:00 任务。
-            val request = PeriodicWorkRequestBuilder<RemindWorker>(1, TimeUnit.DAYS)
-                .setInitialDelay(initialDelayMillis(now), TimeUnit.MILLISECONDS)
+            val workManager = WorkManager.getInstance(context)
+            // 清理老版本的每日 20:00 任务，避免与新任务重复发通知
+            workManager.cancelUniqueWork(LEGACY_WORK_NAME)
+
+            val request = PeriodicWorkRequestBuilder<ReviewReminderWorker>(
+                2,
+                TimeUnit.HOURS,
+            )
                 .addTag(WORK_NAME)
                 .build()
 
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            workManager.enqueueUniquePeriodicWork(
                 WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
+                // UPDATE 会替换同名的旧周期任务，不会产生多个 Worker
+                ExistingPeriodicWorkPolicy.UPDATE,
                 request,
             )
             true
         } catch (e: Exception) {
-            // 调度失败不阻塞页面，首页仍能使用复习功能
+            // 调度失败不崩溃，设置页仍可用
             false
         }
     }
 
-    /**
-     * 计算距离下一次 20:00 的毫秒数。
-     * 如果今天 20:00 已过，就安排到明天 20:00。
-     */
-    fun initialDelayMillis(now: Long): Long {
-        val calendar = Calendar.getInstance().apply {
-            timeInMillis = now
-            set(Calendar.HOUR_OF_DAY, REMINDER_HOUR)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
+    /** 关闭开关时调用：取消每 2 小时检查和旧版本每日任务。 */
+    fun cancel(context: Context) {
+        try {
+            val workManager = WorkManager.getInstance(context)
+            workManager.cancelUniqueWork(WORK_NAME)
+            workManager.cancelUniqueWork(LEGACY_WORK_NAME)
+        } catch (e: Exception) {
+            // 忽略 WorkManager 调度异常
         }
-        if (calendar.timeInMillis <= now) {
-            calendar.add(Calendar.DAY_OF_YEAR, 1)
-        }
-        return calendar.timeInMillis - now
     }
 }

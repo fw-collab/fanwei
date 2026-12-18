@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import com.example.wordmemory.data.local.AppDatabase
 import com.example.wordmemory.data.local.dao.WordDao
 import com.example.wordmemory.notification.NotificationHelper
-import com.example.wordmemory.work.ReminderScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,16 +19,13 @@ import kotlinx.coroutines.launch
 data class ReminderUiState(
     val dueCount: Int = 0,
     val notificationsEnabled: Boolean = true,
-    val workerScheduled: Boolean = false,
 )
 
 /**
  * 首页提醒状态 ViewModel。
  *
- * 负责：
- * - 统计当前待复习数量；
- * - 保存提醒任务是否已经调度，避免页面重复调度；
- * - 在权限变化后刷新降级提示。
+ * 只负责统计待复习数量和通知权限状态；
+ * 提醒开关与 WorkManager 的启停由设置页 SettingViewModel 控制。
  */
 class ReminderViewModel(
     // 只持有 Application Context，避免持有 Activity 造成内存泄漏
@@ -43,8 +39,6 @@ class ReminderViewModel(
         )
     )
     val uiState: StateFlow<ReminderUiState> = _uiState.asStateFlow()
-
-    private var workerScheduled = false
 
     init {
         observeDueCount()
@@ -62,7 +56,6 @@ class ReminderViewModel(
                     it.copy(
                         dueCount = due,
                         notificationsEnabled = NotificationHelper.areNotificationsEnabled(appContext),
-                        workerScheduled = workerScheduled,
                     )
                 }
             }
@@ -76,23 +69,10 @@ class ReminderViewModel(
             .launchIn(viewModelScope)
     }
 
-    /**
-     * 页面创建时调用。
-     * 已调度过就直接返回；即使进程重启，WorkManager 的唯一任务名也会兜底防重复。
-     */
-    fun ensureReminderScheduled() {
-        if (workerScheduled) return
-        workerScheduled = ReminderScheduler.ensureScheduled(appContext)
-        _uiState.update { it.copy(workerScheduled = workerScheduled) }
-    }
-
     /** 通知权限结果回调。 */
     fun onPermissionResult(granted: Boolean) {
         _uiState.update {
             it.copy(notificationsEnabled = granted)
-        }
-        if (granted) {
-            ensureReminderScheduled()
         }
     }
 
@@ -105,7 +85,6 @@ class ReminderViewModel(
                 it.copy(
                     dueCount = due,
                     notificationsEnabled = NotificationHelper.areNotificationsEnabled(appContext),
-                    workerScheduled = workerScheduled,
                 )
             }
         }

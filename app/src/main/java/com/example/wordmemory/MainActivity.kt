@@ -1,5 +1,6 @@
 package com.example.wordmemory
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.navigation.fragment.NavHostFragment
@@ -33,5 +34,21 @@ class MainActivity : AppCompatActivity() {
             .findFragmentById(R.id.navHostFragment) as NavHostFragment
 
         binding.bottomNav.setupWithNavController(navHostFragment.navController)
+
+        handleOpenReviewIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleOpenReviewIntent(intent)
+    }
+
+    /** 通知点击携带 open_review=true 时，切换到底部导航的复习页。 */
+    private fun handleOpenReviewIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(NotificationHelper.EXTRA_OPEN_REVIEW, false) == true) {
+            binding.bottomNav.selectedItemId = R.id.reviewFragment
+            intent.removeExtra(NotificationHelper.EXTRA_OPEN_REVIEW)
+        }
     }
 }

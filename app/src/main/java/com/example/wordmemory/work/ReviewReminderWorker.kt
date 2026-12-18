@@ -7,15 +7,15 @@ import com.example.wordmemory.data.local.AppDatabase
 import com.example.wordmemory.notification.NotificationHelper
 
 /**
- * 每日复习提醒 Worker。
+ * 复习提醒 Worker。
  *
- * 每次执行时：
+ * 由 ReminderScheduler 每 2 小时调度一次，执行时：
  * 1. 查询当前时间已经到期的单词；
  * 2. 没有到期单词就静默结束；
- * 3. 有到期单词且通知权限可用时发送通知；
- * 4. 通知权限关闭时静默降级，首页仍会显示待复习数字。
+ * 3. 有到期单词且通知权限可用时发送带数量的通知；
+ * 4. 通知权限关闭时静默降级，首页/设置页仍会显示待复习提示。
  */
-class RemindWorker(
+class ReviewReminderWorker(
     appContext: Context,
     params: WorkerParameters,
 ) : CoroutineWorker(appContext, params) {

@@ -4,9 +4,12 @@ import android.app.Application
 import com.example.wordmemory.core.ui.ToastUtils
 import com.example.wordmemory.data.seed.SeedImportResult
 import com.example.wordmemory.data.seed.WordSeedImporter
+import com.example.wordmemory.data.settings.ReminderSettingsStore
+import com.example.wordmemory.work.ReminderScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -23,6 +26,16 @@ class WordMemoryApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+
+        applicationScope.launch {
+            // 进程启动时按 DataStore 中保存的开关恢复定时提醒任务
+            val reminderEnabled = ReminderSettingsStore(applicationContext).reminderEnabled.first()
+            if (reminderEnabled) {
+                ReminderScheduler.ensureScheduled(applicationContext)
+            } else {
+                ReminderScheduler.cancel(applicationContext)
+            }
+        }
 
         applicationScope.launch {
             when (val result = WordSeedImporter.importIfNeeded(applicationContext)) {

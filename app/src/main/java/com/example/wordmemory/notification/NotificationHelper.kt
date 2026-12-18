@@ -20,6 +20,7 @@ import com.example.wordmemory.R
 object NotificationHelper {
 
     const val CHANNEL_ID = "review_reminder"
+    const val EXTRA_OPEN_REVIEW = "open_review"
     private const val NOTIFICATION_ID = 2001
     private const val REQUEST_CODE = 2001
 
@@ -48,7 +49,11 @@ object NotificationHelper {
         createChannel(context)
 
         val contentIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            // 点击通知直接进入复习页
+            putExtra(EXTRA_OPEN_REVIEW, true)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         val pendingIntent = PendingIntent.getActivity(
             context,
