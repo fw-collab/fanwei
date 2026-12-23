@@ -127,6 +127,18 @@
     <string name="word_error_meaning">请输入中文释义</string>
     <string name="word_list_count">共 %1$d 个单词</string>
     <string name="word_list_tip">点击单词编辑，长按删除</string>
+    <string name="word_online_lookup">在线查词</string>
+    <string name="word_online_title">在线查词（需联网）</string>
+    <string name="word_online_desc">联网查询 dictionaryapi.dev 的英文释义；只有本功能需要网络，其余功能可离线使用。</string>
+    <string name="word_online_hint">输入英文单词，如 hello</string>
+    <string name="word_online_search">查询</string>
+    <string name="word_online_idle">输入英文单词后点击查询</string>
+    <string name="word_online_loading">正在联网查询…</string>
+    <string name="word_online_definition_label">英文释义</string>
+    <string name="word_online_save">保存到单词本</string>
+    <string name="word_online_saving">保存中…</string>
+    <string name="word_online_saved">已保存</string>
+    <string name="word_online_examples_format">例句\n%1$s</string>
 </resources>
 
 

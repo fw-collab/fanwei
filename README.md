@@ -7,7 +7,7 @@
 
 **一句话定位：** 一套以“背—练—测—复盘”闭环为核心的 Kotlin 原生单词记忆 App，并用一个可独立启动的数据看板把学习过程可视化。
 
-- **主 App（B4 单词记忆，`:app`）**：负责词库、学习计划、卡片学习、间隔复习、错题本、通知提醒与设置，是学习数据的唯一写入方。
+- **主 App（B4 单词记忆，`:app`）**：负责词库、学习计划、卡片学习、间隔复习、错题本、通知提醒与设置，是学习数据的唯一写入方；核心学习流程离线可用，另提供需要联网的“在线查词”。
 - **伴生端（P2 数据看板，`:data_board_module`）**：Android Library 伴生模块，提供独立 `BoardLauncherActivity`；同 APK / 同进程读取主 App 的 Room 数据，只读展示学习概览、趋势、掌握度和 CSV 导出。
 - **数据边界**：主 App 的 Room 数据库是唯一数据源；`core` 模块共享实体、DAO、`AppDatabase` 和 `BoardRepository` 只读接口；看板模块只依赖接口，不依赖 app，不另建库。
 
@@ -27,7 +27,7 @@
 | B4-06 | 学习记录与统计 | 每日新学/复习数量、正确率、连续天数；按日查看历史记录 |
 | B4-07 | 设置与数据管理 | 每日目标、TTS 开关、主题模式、学习数据重置、关于页面 |
 
-> 当前已实现：Room 单词本列表、下拉刷新、新增/编辑/删除；复习卡片翻转、记住/忘记、自动下一张；错题本列表/详情与卡片分享；设置页 DataStore 提醒开关、每 2 小时 WorkManager、通知权限降级；底部“数据”打开 data_board_module 的看板；所有页面统一接入 StateLayout 四态。
+> 当前已实现：Room 单词本列表、下拉刷新、新增/编辑/删除；复习卡片翻转、记住/忘记、自动下一张；错题本列表/详情与卡片分享；设置页 DataStore 提醒开关、每 2 小时 WorkManager、通知权限降级；底部“数据”打开 data_board_module 的看板；在线查词（Free Dictionary API）及离线错误降级；所有页面统一接入 StateLayout 四态。
 
 ### 2.2 伴生端：P2 数据看板
 
@@ -52,6 +52,7 @@
 | 异步 | Repository 使用 `suspend` + `Dispatchers.IO`，DAO 列表使用 `Flow` |
 | 算法 | 简化艾宾浩斯：5min–30d 共 9 级，答对升级、答错重置 |
 | 后台任务 | WorkManager 2.10.0，设置页开关控制每 2 小时检查待复习单词 |
+| 联网 | 仅“在线查词”使用 HttpURLConnection + org.json 访问 Free Dictionary API；失败不影响离线功能 |
 | 系统通知 | NotificationChannel + Android 13+ POST_NOTIFICATIONS 动态权限 |
 | 文件导出 | MediaStore.Downloads（Android 10+），CSV 复习记录导出 |
 | 图片分享 | Canvas Bitmap 生成错题卡片 + FileProvider + 系统分享（位于看板模块） |
@@ -187,6 +188,7 @@ adb shell am start -n com.example.wordmemory/com.example.wordmemory.board.BoardL
 | 设置 | DataStore 提醒开关、每 2 小时 WorkManager、通知权限降级 | 设置页提醒完成 |
 | 状态封装 | UiState 四态 + StateLayout.setState()，单词本/复习/错题本/看板接入 | 列表页状态统一 |
 | 模块抽取 | `core_data` 更名 `core`、BoardRepository 接口/Locator、AppBoardRepository、BoardLauncherActivity、卡片分享迁入看板模块 | 独立伴生模块完成 |
+| 联网 | 单词本“在线查词”弹窗；Free Dictionary API；结果确认后保存本地；网络失败降级 | 在线查词完成 |
 
 ## 7. 文档索引
 
@@ -210,3 +212,4 @@ adb shell am start -n com.example.wordmemory/com.example.wordmemory.board.BoardL
 - [设置页提醒开关与 DataStore](docs/18-设置提醒开关与DataStore.md)
 - [全局 UiState 与 StateLayout](docs/19-全局UiState与StateLayout.md)
 - [看板模块抽取与 core 接口](docs/20-看板模块抽取与core接口.md)
+- [在线查词与联网说明](docs/21-在线查词与联网说明.md)

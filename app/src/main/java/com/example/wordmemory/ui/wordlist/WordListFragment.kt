@@ -92,6 +92,9 @@ class WordListFragment : Fragment() {
         )
         binding.swipeRefresh.setOnRefreshListener { viewModel.refresh() }
         binding.fabAdd.setOnClickListener { showWordDialog(null) }
+        binding.btnOnlineLookup.setOnClickListener {
+            OnlineLookupDialogFragment().show(childFragmentManager, "online_lookup")
+        }
         binding.btnNotificationSettings.setOnClickListener { openNotificationSettings() }
 
         // 提醒启停由设置页的 DataStore 状态控制；首页只负责展示权限降级提示
